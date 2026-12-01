@@ -1,5 +1,11 @@
 Bạn đang làm việc trên một project Flutter. Khi phân tích, viết mới hoặc chỉnh sửa code, bắt buộc tuân thủ các quy tắc kiến trúc sau:
 
+0. Tài liệu bắt buộc phải đọc
+
+- Trước mọi thay đổi, phải đọc file `project_requirements.md` để kiểm tra yêu cầu nghiệp vụ, phạm vi MoSCoW và các giới hạn do giảng viên quy định.
+- Nếu Swagger hỗ trợ nhiều chức năng hơn `project_requirements.md`, ứng dụng Flutter chỉ được hiển thị và triển khai phạm vi đã quy định trong `project_requirements.md`.
+- Khi contract API và yêu cầu nghiệp vụ chưa khớp, không tự suy đoán hoặc tự thay đổi nghiệp vụ. Phải ghi nhận điểm chưa khớp và hỏi lại trước khi triển khai phần bị ảnh hưởng.
+
 1. Điều hướng
 
 - Sử dụng GoRouter cho toàn bộ chức năng điều hướng.

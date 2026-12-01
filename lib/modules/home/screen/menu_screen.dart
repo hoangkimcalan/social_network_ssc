@@ -1,0 +1,203 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_routes.dart';
+import '../../auth/cubit/auth_cubit.dart';
+import '../../auth/cubit/auth_state.dart';
+import '../cubit/home_cubit.dart';
+import '../cubit/home_state.dart';
+
+class MenuScreen extends StatelessWidget {
+  const MenuScreen({super.key});
+
+  static const List<_MenuShortcut> _shortcuts = <_MenuShortcut>[
+    _MenuShortcut(
+      label: 'Đề xuất câu hỏi',
+      icon: Icons.quiz_outlined,
+      subtitle: 'Đề xuất của tôi',
+      route: AppRoutes.submissions,
+    ),
+    _MenuShortcut(
+      label: 'Ngân hàng đề',
+      icon: Icons.account_balance_outlined,
+    ),
+    _MenuShortcut(
+      label: 'Bài viết',
+      icon: Icons.article_outlined,
+    ),
+    _MenuShortcut(
+      label: 'Bạn bè',
+      icon: Icons.people_outline_rounded,
+    ),
+    _MenuShortcut(
+      label: 'Tin nhắn',
+      icon: Icons.chat_bubble_outline_rounded,
+    ),
+    _MenuShortcut(
+      label: 'Thông báo',
+      icon: Icons.notifications_outlined,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Menu')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: <Widget>[
+          const Text(
+            'Lối tắt',
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 2.1,
+            ),
+            itemCount: _shortcuts.length,
+            itemBuilder: (context, index) {
+              return _ShortcutCard(shortcut: _shortcuts[index]);
+            },
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'Tài khoản',
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: <Widget>[
+                ListTile(
+                  leading: const Icon(
+                    Icons.person_outline_rounded,
+                    color: AppColors.primary,
+                  ),
+                  title: const Text('Hồ sơ của tôi'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () =>
+                      context.read<HomeCubit>().selectTab(HomeTab.home),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(
+                    Icons.password_rounded,
+                    color: AppColors.primary,
+                  ),
+                  title: const Text('Đổi mật khẩu'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(AppRoutes.changePassword),
+                ),
+                const Divider(height: 1),
+                BlocBuilder<AuthCubit, AuthState>(
+                  buildWhen: (previous, current) =>
+                      previous.action != current.action ||
+                      previous.actionStatus != current.actionStatus,
+                  builder: (context, state) {
+                    final isLoggingOut = state.action == AuthAction.logout &&
+                        state.actionStatus == AuthActionStatus.loading;
+                    return ListTile(
+                      leading: isLoggingOut
+                          ? const SizedBox.square(
+                              dimension: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(
+                              Icons.logout_rounded,
+                              color: AppColors.primary,
+                            ),
+                      title: const Text('Đăng xuất'),
+                      enabled: !isLoggingOut,
+                      onTap: isLoggingOut
+                          ? null
+                          : context.read<AuthCubit>().logout,
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MenuShortcut {
+  const _MenuShortcut({
+    required this.label,
+    required this.icon,
+    this.subtitle = 'Sắp ra mắt',
+    this.route,
+  });
+
+  final String label;
+  final IconData icon;
+  final String subtitle;
+  final String? route;
+}
+
+class _ShortcutCard extends StatelessWidget {
+  const _ShortcutCard({required this.shortcut});
+
+  final _MenuShortcut shortcut;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap:
+            shortcut.route == null ? null : () => context.push(shortcut.route!),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: <Widget>[
+              Icon(shortcut.icon, color: AppColors.primary, size: 28),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      shortcut.label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      shortcut.subtitle,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
