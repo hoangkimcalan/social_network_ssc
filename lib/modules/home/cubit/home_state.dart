@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-enum HomeTab { home, menu }
+enum HomeTab { home, friends, notifications, menu }
 
 class HomeState extends Equatable {
   const HomeState({this.selectedTab = HomeTab.home});

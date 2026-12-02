@@ -11,6 +11,13 @@ abstract final class ApiPaths {
   static const String nativeRefresh = '/auth/native/refresh';
 
   static const String currentUser = '/users/me';
+  static const String activityFeeds = '/activity-feeds';
+  static const String posts = '/posts';
+  static const String myPosts = '/posts/me';
+  static const String videoPosts = '/video-posts';
+  static const String comments = '/comments';
+  static const String reactions = '/react';
+  static const String friendships = '/friendships';
   static const String friendRequest = '/friendships/request';
   static const String acceptFriendRequest = '/friendships/accept';
   static const String declineFriendRequest = '/friendships/decline';
@@ -51,6 +58,9 @@ abstract final class ApiPaths {
   static const String finalizeSemester = '/admin/semesters/finalize-semester';
 
   static String userById(int userId) => '/users/$userId';
+  static String postById(int postId) => '$posts/$postId';
+  static String userPosts(int userId) => '/users/$userId/posts';
+  static String commentById(int commentId) => '$comments/$commentId';
   static String cancelFriendRequest(int receiverId) =>
       '/friendships/requests/sent/$receiverId';
   static String unfriend(int friendId) => '/friendships/$friendId';

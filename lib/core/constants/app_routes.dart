@@ -17,8 +17,13 @@ abstract final class AppRoutes {
   static const String exportQuestionBank = '/exams/export-questions';
   static const String gamification = '/gamification';
   static const String badges = '/badges';
+  static const String createPost = '/posts/create';
+  static const String posts = '/posts';
+  static const String imageViewer = '/images';
 
   static String publicProfile(int userId) => '/profile/$userId';
+  static String postDetail(int postId) => '/posts/$postId';
+  static String editPost(int postId) => '/posts/$postId/edit';
   static String submissionDetail(int sessionId) => '/submissions/$sessionId';
   static String editSubmission(int sessionId) => '/submissions/$sessionId/edit';
   static String questionReviewDetail(int sessionId) =>

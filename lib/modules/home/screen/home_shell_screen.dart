@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../profile/screen/profile_screen.dart';
+import '../../friendship/screen/friendship_screen.dart';
+import '../../post/screen/feed_screen.dart';
 import '../cubit/home_cubit.dart';
 import '../cubit/home_state.dart';
 import 'menu_screen.dart';
+import 'notifications_placeholder_screen.dart';
 
 class HomeShellScreen extends StatelessWidget {
   const HomeShellScreen({super.key});
@@ -18,7 +20,9 @@ class HomeShellScreen extends StatelessWidget {
           body: IndexedStack(
             index: selectedIndex,
             children: const <Widget>[
-              ProfileScreen(),
+              FeedScreen(),
+              FriendshipScreen(),
+              NotificationsPlaceholderScreen(),
               MenuScreen(),
             ],
           ),
@@ -31,7 +35,17 @@ class HomeShellScreen extends StatelessWidget {
               NavigationDestination(
                 icon: Icon(Icons.home_outlined),
                 selectedIcon: Icon(Icons.home_rounded),
-                label: 'Home',
+                label: 'Trang chủ',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.people_outline_rounded),
+                selectedIcon: Icon(Icons.people_rounded),
+                label: 'Bạn bè',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.notifications_outlined),
+                selectedIcon: Icon(Icons.notifications_rounded),
+                label: 'Thông báo',
               ),
               NavigationDestination(
                 icon: Icon(Icons.menu_rounded),

@@ -25,6 +25,8 @@ import '../../modules/exam/screen/exam_detail_screen.dart';
 import '../../modules/exam/screen/exam_list_screen.dart';
 import '../../modules/exam/screen/generate_exam_screen.dart';
 import '../../modules/exam/screen/question_bank_export_screen.dart';
+import '../../modules/friendship/cubit/friendship_cubit.dart';
+import '../../modules/friendship/repository/friendship_repository.dart';
 import '../../modules/gamification/cubit/gamification_cubit.dart';
 import '../../modules/gamification/repository/gamification_repository.dart';
 import '../../modules/gamification/screen/gamification_screen.dart';
@@ -33,7 +35,15 @@ import '../../modules/home/screen/home_shell_screen.dart';
 import '../../modules/profile/cubit/profile_cubit.dart';
 import '../../modules/profile/repository/user_repository.dart';
 import '../../modules/profile/screen/edit_profile_screen.dart';
+import '../../modules/profile/screen/profile_screen.dart';
 import '../../modules/profile/screen/public_profile_screen.dart';
+import '../../modules/post/cubit/feed_cubit.dart';
+import '../../modules/post/cubit/post_composer_cubit.dart';
+import '../../modules/post/cubit/post_detail_cubit.dart';
+import '../../modules/post/repository/post_repository.dart';
+import '../../modules/post/screen/post_composer_screen.dart';
+import '../../modules/post/screen/post_detail_screen.dart';
+import '../../modules/post/screen/post_image_viewer_screen.dart';
 import '../../modules/question_interaction/cubit/question_interaction_cubit.dart';
 import '../../modules/question_interaction/repository/question_interaction_repository.dart';
 import '../../modules/question_interaction/screen/practice_catalog_screen.dart';
@@ -80,6 +90,17 @@ class AppRouter {
                       ProfileCubit(context.read<UserRepository>())
                         ..loadCurrentUser(),
                 ),
+                BlocProvider<FeedCubit>(
+                  create: (context) => FeedCubit(
+                    context.read<PostRepository>(),
+                    userId: _authCubit.state.session?.userId ?? 0,
+                  )..loadFeed(),
+                ),
+                BlocProvider<FriendshipCubit>(
+                  create: (context) =>
+                      FriendshipCubit(context.read<FriendshipRepository>())
+                        ..load(),
+                ),
               ],
               child: const HomeShellScreen(),
             );
@@ -87,7 +108,70 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.profile,
-          redirect: (context, state) => AppRoutes.home,
+          builder: (context, state) => BlocProvider<ProfileCubit>(
+            create: (context) =>
+                ProfileCubit(context.read<UserRepository>())..loadCurrentUser(),
+            child: const ProfileScreen(),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.createPost,
+          builder: (context, state) => BlocProvider<PostComposerCubit>(
+            create: (context) => PostComposerCubit(
+              context.read<PostRepository>(),
+            ),
+            child: const PostComposerScreen(),
+          ),
+        ),
+        GoRoute(
+          path: '${AppRoutes.posts}/:postId/edit',
+          builder: (context, state) {
+            final postId = int.tryParse(state.pathParameters['postId'] ?? '');
+            if (postId == null || postId <= 0) {
+              return const _InvalidPostIdScreen();
+            }
+            return BlocProvider<PostComposerCubit>(
+              create: (context) => PostComposerCubit(
+                context.read<PostRepository>(),
+              )..loadForEdit(postId),
+              child: PostComposerScreen(postId: postId),
+            );
+          },
+        ),
+        GoRoute(
+          path: '${AppRoutes.posts}/:postId',
+          builder: (context, state) {
+            final postId = int.tryParse(state.pathParameters['postId'] ?? '');
+            if (postId == null || postId <= 0) {
+              return const _InvalidPostIdScreen();
+            }
+            return BlocProvider<PostDetailCubit>(
+              create: (context) => PostDetailCubit(
+                context.read<PostRepository>(),
+              )..load(postId),
+              child: PostDetailScreen(postId: postId),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.imageViewer,
+          builder: (context, state) {
+            final extra = state.extra;
+            final data = extra is Map
+                ? Map<String, dynamic>.from(extra)
+                : const <String, dynamic>{};
+            final urls = data['urls'] is List
+                ? (data['urls'] as List).map((item) => item.toString()).toList()
+                : const <String>[];
+            final index = data['index'] is int ? data['index'] as int : 0;
+            return PostImageViewerScreen(
+              urls: urls,
+              initialIndex: index.clamp(
+                0,
+                urls.isEmpty ? 0 : urls.length - 1,
+              ),
+            );
+          },
         ),
         GoRoute(
           path: AppRoutes.editProfile,
@@ -529,6 +613,17 @@ class _InvalidUserIdScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       body: Center(child: Text('ID người dùng không hợp lệ.')),
+    );
+  }
+}
+
+class _InvalidPostIdScreen extends StatelessWidget {
+  const _InvalidPostIdScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(child: Text('ID bài viết không hợp lệ.')),
     );
   }
 }
