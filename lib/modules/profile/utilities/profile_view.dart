@@ -7,11 +7,13 @@ class ProfileView extends StatelessWidget {
   const ProfileView({
     required this.profile,
     this.actions = const <Widget>[],
+    this.onQuestionsTap,
     super.key,
   });
 
   final UserProfile profile;
   final List<Widget> actions;
+  final VoidCallback? onQuestionsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +30,10 @@ class ProfileView extends StatelessWidget {
                 Wrap(spacing: 8, runSpacing: 8, children: actions),
                 const SizedBox(height: 20),
               ],
-              _StatsCard(profile: profile),
+              _StatsCard(
+                profile: profile,
+                onQuestionsTap: onQuestionsTap,
+              ),
               const SizedBox(height: 16),
               _InfoCard(profile: profile),
             ],
@@ -143,9 +148,10 @@ class _NetworkImageOrPlaceholder extends StatelessWidget {
 }
 
 class _StatsCard extends StatelessWidget {
-  const _StatsCard({required this.profile});
+  const _StatsCard({required this.profile, this.onQuestionsTap});
 
   final UserProfile profile;
+  final VoidCallback? onQuestionsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +162,11 @@ class _StatsCard extends StatelessWidget {
           children: <Widget>[
             _Stat(label: 'Bạn bè', value: profile.friendsCount),
             _Stat(label: 'Theo dõi', value: profile.followersCount),
-            _Stat(label: 'Câu hỏi', value: profile.totalProposedQuestions),
+            _Stat(
+              label: 'Câu hỏi',
+              value: profile.totalProposedQuestions,
+              onTap: onQuestionsTap,
+            ),
             _Stat(label: 'Huy hiệu', value: profile.badgesCount),
           ],
         ),
@@ -166,30 +176,61 @@ class _StatsCard extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
+  const _Stat({required this.label, required this.value, this.onTap});
 
   final String label;
   final int value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Column(
-        children: <Widget>[
-          Text(
-            '$value',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Column(
+              children: <Widget>[
+                Text(
+                  '$value',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: onTap == null
+                            ? AppColors.textSecondary
+                            : AppColors.primary,
+                        fontSize: 12,
+                        fontWeight:
+                            onTap == null ? FontWeight.w400 : FontWeight.w600,
+                      ),
+                    ),
+                    if (onTap != null) ...<Widget>[
+                      const SizedBox(width: 1),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 15,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

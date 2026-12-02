@@ -11,6 +11,12 @@ abstract final class AppRoutes {
   static const String courseClasses = '/course-classes';
   static const String createCourseClass = '/course-classes/create';
   static const String subjectCatalog = '/subjects';
+  static const String practiceCatalog = '/practice';
+  static const String exams = '/exams';
+  static const String generateExam = '/exams/generate';
+  static const String exportQuestionBank = '/exams/export-questions';
+  static const String gamification = '/gamification';
+  static const String badges = '/badges';
 
   static String publicProfile(int userId) => '/profile/$userId';
   static String submissionDetail(int sessionId) => '/submissions/$sessionId';
@@ -27,4 +33,6 @@ abstract final class AppRoutes {
       '$subjectCatalog/$subjectId/topics';
   static String manageSubjectTopics(int subjectId) =>
       '${subjectTopics(subjectId)}/manage';
+  static String practiceSession(int sessionId) => '$practiceCatalog/$sessionId';
+  static String examDetail(int examId) => '$exams/$examId';
 }

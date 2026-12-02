@@ -11,8 +11,15 @@ import 'package:socialnetwork/modules/academic_management/model/academic_models.
 import 'package:socialnetwork/modules/home/cubit/home_cubit.dart';
 import 'package:socialnetwork/modules/home/cubit/home_state.dart';
 import 'package:socialnetwork/modules/auth/model/auth_session.dart';
+import 'package:socialnetwork/modules/badge/model/badge_models.dart';
+import 'package:socialnetwork/modules/exam/model/exam_models.dart' as exam;
+import 'package:socialnetwork/modules/gamification/model/gamification_models.dart'
+    as game;
 import 'package:socialnetwork/modules/profile/model/user_profile.dart';
 import 'package:socialnetwork/modules/profile/model/update_profile_request.dart';
+import 'package:socialnetwork/modules/profile/utilities/profile_view.dart';
+import 'package:socialnetwork/modules/question_interaction/model/question_interaction_models.dart'
+    as interaction;
 import 'package:socialnetwork/modules/question_review/model/question_review_models.dart';
 import 'package:socialnetwork/modules/question_review/utilities/question_reject_dialog.dart';
 import 'package:socialnetwork/modules/question_review/utilities/question_review_labels.dart';
@@ -44,6 +51,34 @@ void main() {
         '/questions/105/statistics',
       );
       expect(ApiPaths.rateQuestion(105), '/questions/105/rate');
+      expect(ApiPaths.questionRatings(105), '/questions/105/ratings');
+      expect(ApiPaths.reportQuestion(105), '/questions/105/report');
+      expect(ApiPaths.sessionQuestions(12), '/sessions/12/questions');
+      expect(ApiPaths.practiceCatalog, '/sessions/practice-catalog');
+      expect(ApiPaths.myExams, '/lecturer/exams/my-exams');
+      expect(ApiPaths.generateExam, '/lecturer/exams/generate');
+      expect(ApiPaths.examById(5), '/lecturer/exams/5');
+      expect(ApiPaths.exportExam(5), '/lecturer/exams/5/export');
+      expect(
+        ApiPaths.examBankSummary(10),
+        '/lecturer/exams/question-bank/10/summary',
+      );
+      expect(ApiPaths.exportQuestions, '/lecturer/questions/export');
+      expect(ApiPaths.gameCheckIn, '/games/check-in');
+      expect(ApiPaths.gameLeaderboard, '/games/leaderboard');
+      expect(ApiPaths.game1Prediction, '/games/prediction/participants');
+      expect(
+        ApiPaths.game2Prediction,
+        '/games/prediction/approved-questions',
+      );
+      expect(ApiPaths.game4Prediction, '/games/prediction/bank-size');
+      expect(ApiPaths.game6Submit, '/games/prediction/submit');
+      expect(ApiPaths.badges, '/badges');
+      expect(ApiPaths.adminBadges, '/admin/badges');
+      expect(
+        ApiPaths.reviewQuestionError(105, 67),
+        '/questions/105/ratings/67/review-error',
+      );
       expect(
         ApiPaths.reviewableSessions,
         '/lecturer/sessions/reviewable',
@@ -594,5 +629,224 @@ void main() {
     expect(find.text('Màn chi tiết kiểm duyệt'), findsOneWidget);
     expect(result?.code, 'UNSPECIFIED');
     expect(tester.takeException(), isNull);
+  });
+
+  test('parses the current practice session contract', () {
+    final session = interaction.PracticeSession.fromJson(<String, dynamic>{
+      'session_id': 12,
+      'session_code': 'IT3080_12',
+      'title': 'Ôn tập chương 3',
+      'subject_id': 10,
+      'subject_name': 'Hệ điều hành',
+      'subject_code': 'IT3080',
+      'total_questions': 1,
+      'questions': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'question_id': 105,
+          'question_code': 'IT3080_105',
+          'content': 'Câu hỏi?',
+          'updated_at': '2026-10-06T09:00:00Z',
+          'options': <Map<String, dynamic>>[
+            <String, dynamic>{'key': 'A', 'text': 'Đáp án A'},
+          ],
+          'my_interaction': <String, dynamic>{'answered': false},
+          'hidden_fields': <String, dynamic>{},
+        },
+      ],
+    });
+    final request = interaction.AnswerQuestionRequest(
+      selectedOptions: const <String>['A'],
+      questionUpdatedAt: session.questions.single.updatedAt,
+    );
+
+    expect(session.questions.single.id, 105);
+    expect(session.questions.single.options.single.key, 'A');
+    expect(request.toJson()['selected_options'], <String>['A']);
+    expect(request.toJson()['question_updated_at'], '2026-10-06T09:00:00.000Z');
+  });
+
+  test('marks a question as rated immediately after a successful request', () {
+    final question = interaction.PracticeQuestion.fromJson(<String, dynamic>{
+      'question_id': 105,
+      'question_code': 'IT3080_105',
+      'content': 'Câu hỏi?',
+      'my_interaction': <String, dynamic>{'rated': false},
+      'hidden_fields': <String, dynamic>{},
+      'rating_count': 3,
+    });
+
+    final updated = question.afterRating(
+      const interaction.RateQuestionResult(average: 3.5, count: 4),
+      3,
+      'Câu hỏi rõ ràng',
+    );
+
+    expect(updated.interaction.rated, isTrue);
+    expect(updated.interaction.myRating, 3);
+    expect(updated.interaction.ratingComment, 'Câu hỏi rõ ràng');
+    expect(updated.ratingCount, 4);
+  });
+
+  testWidgets('question count on profile opens the sent-question list',
+      (tester) async {
+    var tapped = false;
+    final profile = UserProfile.fromJson(<String, dynamic>{
+      'user_id': 67,
+      'full_name': 'Hoàng Kim Cả',
+      'role': 'STUDENT',
+      'total_proposed_questions': 6,
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProfileView(
+            profile: profile,
+            onQuestionsTap: () => tapped = true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Câu hỏi'));
+    await tester.pump();
+
+    expect(tapped, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('serializes exam generation and parses exam detail', () {
+    const request = exam.GenerateExamRequest(
+      subjectId: 10,
+      questionCount: 40,
+      difficultyDistribution: exam.DifficultyDistribution(
+        easy: 0.3,
+        medium: 0.5,
+        hard: 0.2,
+      ),
+      classIds: <int>[101, 102],
+    );
+    final detail = exam.ExamDetail.fromJson(<String, dynamic>{
+      'exam_id': 5,
+      'title': 'Đề giữa kỳ',
+      'subject_name': 'Hệ điều hành',
+      'question_count': 1,
+      'statistic': <String, dynamic>{'easy_count': 1},
+      'questions': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'order': 1,
+          'question_id': 105,
+          'content': 'Câu hỏi?',
+          'difficulty': 'EASY',
+          'topic': 'CPU',
+          'options': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'key': 'A',
+              'text': 'Đúng',
+              'is_correct': true,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(request.difficultyDistribution.total, 1);
+    expect(request.toJson()['class_ids'], <int>[101, 102]);
+    expect(detail.id, 5);
+    expect(detail.questions.single.options.single.isCorrect, isTrue);
+  });
+
+  test('serializes gamification requests using the current contract', () {
+    const game1 = game.Game1PredictionRequest(courseClassId: 52, count: 35);
+    const game2 = game.Game2PredictionRequest(
+      sessionId: 12,
+      llmCount: 2,
+      humanCount: 3,
+    );
+    const game6 = game.Game6SubmitRequest(
+      sessionId: 8,
+      questionIds: <int>[105, 106],
+    );
+    const review = game.ReviewQuestionErrorRequest(
+      confirmed: true,
+      notes: 'Đã kiểm tra',
+    );
+
+    expect(game1.toJson(), <String, dynamic>{
+      'course_class_id': 52,
+      'predicted_count': 35,
+    });
+    expect(game2.toJson(), <String, dynamic>{
+      'session_id': 12,
+      'predicted_llm_count': 2,
+      'predicted_human_count': 3,
+    });
+    expect(game6.toJson()['selected_llm_question_ids'], <int>[105, 106]);
+    expect(review.toJson()['is_comfirmed'], isTrue);
+  });
+
+  test('parses check-in, leaderboard and prediction history', () {
+    final checkIn = game.CheckInStatus.fromJson(<String, dynamic>{
+      'current_streak': 7,
+      'has_checked_in_today': false,
+      'today': '2026-12-02',
+    });
+    final leaderboard = game.LeaderboardPage.fromJson(<String, dynamic>{
+      'entries': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'rank': 1,
+          'user_id': 67,
+          'full_name': 'Sinh viên A',
+          'total_points': 25.5,
+          'is_current_user': true,
+        },
+      ],
+      'my_rank': <String, dynamic>{
+        'rank': 1,
+        'total_points': 25.5,
+        'top_percent': 1.5,
+        'total_participants': 100,
+      },
+      'pagination': <String, dynamic>{'after': 67, 'has_next': false},
+    });
+
+    expect(checkIn.currentStreak, 7);
+    expect(checkIn.hasCheckedInToday, isFalse);
+    expect(leaderboard.entries.single.isCurrentUser, isTrue);
+    expect(leaderboard.myRank?.rank, 1);
+  });
+
+  test('serializes badge criteria and parses badge catalog records', () {
+    final request = SaveBadgeRequest(
+      name: 'Chuyên gia đề xuất',
+      description: 'Đạt 10 câu được duyệt',
+      tier: 'GOLD',
+      triggerEvent: 'APPROVED_QUESTIONS',
+      criteria: BadgeCriteriaFactory.counter(
+        threshold: 10,
+        targetRole: 'STUDENT',
+      ),
+    );
+    final badge = BadgeDefinition.fromJson(<String, dynamic>{
+      'badge_id': 1,
+      'name': 'Chuyên gia đề xuất',
+      'badge_tier': 'GOLD',
+      'badge_trigger_event': 'APPROVED_QUESTIONS',
+      'criteria': <String, dynamic>{
+        'type': 'COUNTER_THRESHOLD',
+        'threshold': 10,
+      },
+      'total_earned_users': 5,
+      'active': true,
+    });
+
+    expect(request.toJson()['badge_tier'], 'GOLD');
+    expect(
+      (request.toJson()['criteria'] as Map<String, dynamic>)['threshold'],
+      10,
+    );
+    expect(badge.id, 1);
+    expect(badge.totalEarnedUsers, 5);
+    expect(badge.active, isTrue);
   });
 }

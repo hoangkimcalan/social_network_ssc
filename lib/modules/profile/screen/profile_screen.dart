@@ -94,6 +94,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       onRefresh: context.read<ProfileCubit>().loadCurrentUser,
                       child: ProfileView(
                         profile: state.profile!,
+                        onQuestionsTap:
+                            state.profile!.role.toUpperCase() == 'STUDENT'
+                                ? () => context.push(AppRoutes.submissions)
+                                : null,
                         actions: <Widget>[
                           FilledButton.icon(
                             onPressed: () async {

@@ -29,6 +29,26 @@ abstract final class ApiPaths {
   static const String courseClassLecturers =
       '/lecturer/course-classes/lecturers';
   static const String subjects = '/subjects';
+  static const String practiceCatalog = '/sessions/practice-catalog';
+  static const String lecturerExams = '/lecturer/exams';
+  static const String myExams = '$lecturerExams/my-exams';
+  static const String generateExam = '$lecturerExams/generate';
+  static const String exportQuestions = '/lecturer/questions/export';
+  static const String games = '/games';
+  static const String gameCheckIn = '$games/check-in';
+  static const String gameLeaderboard = '$games/leaderboard';
+  static const String myPredictions = '$games/my-predictions';
+  static const String game1Classes = '$games/prediction/game-1/classes';
+  static const String game1Prediction = '$games/prediction/participants';
+  static const String game2Prediction = '$games/prediction/approved-questions';
+  static const String game4Prediction = '$games/prediction/bank-size';
+  static const String game6ActiveSession = '$games/prediction/active-session';
+  static const String game6Submit = '$games/prediction/submit';
+  static const String badges = '/badges';
+  static const String myBadges = '$badges/me';
+  static const String adminBadges = '/admin/badges';
+  static const String rebuildLeaderboards = '/admin/leaderboards/rebuild';
+  static const String finalizeSemester = '/admin/semesters/finalize-semester';
 
   static String userById(int userId) => '/users/$userId';
   static String cancelFriendRequest(int receiverId) =>
@@ -40,6 +60,16 @@ abstract final class ApiPaths {
   static String questionStatistics(int questionId) =>
       '/questions/$questionId/statistics';
   static String rateQuestion(int questionId) => '/questions/$questionId/rate';
+  static String questionRatings(int questionId) =>
+      '/questions/$questionId/ratings';
+  static String reportQuestion(int questionId) =>
+      '/questions/$questionId/report';
+  static String sessionQuestions(int sessionId) =>
+      '/sessions/$sessionId/questions';
+  static String examById(int examId) => '$lecturerExams/$examId';
+  static String exportExam(int examId) => '${examById(examId)}/export';
+  static String examBankSummary(int subjectId) =>
+      '$lecturerExams/question-bank/$subjectId/summary';
   static String reviewSessionById(int sessionId) =>
       '/lecturer/sessions/$sessionId';
   static String completeQuestionReview(int sessionId) =>
@@ -59,4 +89,13 @@ abstract final class ApiPaths {
       '/lecturer/subjects/$subjectId/topics';
   static String managedSubjectTopicById(int subjectId, int topicId) =>
       '${managedSubjectTopics(subjectId)}/$topicId';
+  static String reviewQuestionError(int questionId, int ratingUserId) =>
+      '/questions/$questionId/ratings/$ratingUserId/review-error';
+  static String badgeById(int badgeId) => '$badges/$badgeId';
+  static String userBadges(int userId) => '$badges/users/$userId';
+  static String adminBadgeById(int badgeId) => '$adminBadges/$badgeId';
+  static String adminBadgeAccounts(int badgeId) =>
+      '${adminBadgeById(badgeId)}/accounts';
+  static String grantBadge(int badgeId) => '${adminBadgeById(badgeId)}/grant';
+  static String revokeBadge(int badgeId) => '${adminBadgeById(badgeId)}/revoke';
 }

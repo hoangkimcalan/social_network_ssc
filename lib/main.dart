@@ -10,7 +10,11 @@ import 'core/utilities/token_storage.dart';
 import 'modules/academic_management/repository/academic_repository.dart';
 import 'modules/auth/cubit/auth_cubit.dart';
 import 'modules/auth/repository/auth_repository.dart';
+import 'modules/badge/repository/badge_repository.dart';
+import 'modules/exam/repository/exam_repository.dart';
+import 'modules/gamification/repository/gamification_repository.dart';
 import 'modules/profile/repository/user_repository.dart';
+import 'modules/question_interaction/repository/question_interaction_repository.dart';
 import 'modules/question_review/repository/question_review_repository.dart';
 import 'modules/question_submission/repository/submission_repository.dart';
 
@@ -28,6 +32,11 @@ void main() {
   final submissionRepository = SubmissionRepository(apiClient);
   final questionReviewRepository = QuestionReviewRepository(apiClient);
   final academicRepository = AcademicRepository(apiClient);
+  final questionInteractionRepository =
+      QuestionInteractionRepository(apiClient);
+  final examRepository = ExamRepository(apiClient);
+  final gamificationRepository = GamificationRepository(apiClient);
+  final badgeRepository = BadgeRepository(apiClient);
   final authCubit = AuthCubit(authRepository);
 
   runApp(
@@ -44,6 +53,14 @@ void main() {
         RepositoryProvider<AcademicRepository>.value(
           value: academicRepository,
         ),
+        RepositoryProvider<QuestionInteractionRepository>.value(
+          value: questionInteractionRepository,
+        ),
+        RepositoryProvider<ExamRepository>.value(value: examRepository),
+        RepositoryProvider<GamificationRepository>.value(
+          value: gamificationRepository,
+        ),
+        RepositoryProvider<BadgeRepository>.value(value: badgeRepository),
       ],
       child: BlocProvider<AuthCubit>.value(
         value: authCubit,

@@ -49,6 +49,13 @@ class MenuScreen extends StatelessWidget {
           subtitle: 'Đề xuất của tôi',
           route: AppRoutes.submissions,
         ),
+      if (role == 'STUDENT')
+        const _MenuShortcut(
+          label: 'Luyện tập câu hỏi',
+          icon: Icons.psychology_alt_outlined,
+          subtitle: 'Làm bài và đánh giá câu hỏi',
+          route: AppRoutes.practiceCatalog,
+        ),
       if (role == 'LECTURER' || role == 'ADMIN')
         const _MenuShortcut(
           label: 'Duyệt câu hỏi',
@@ -63,11 +70,32 @@ class MenuScreen extends StatelessWidget {
           subtitle: 'Sinh viên và lớp phụ trách',
           route: AppRoutes.courseClasses,
         ),
+      if (role == 'LECTURER' || role == 'ADMIN')
+        const _MenuShortcut(
+          label: 'Đề thi',
+          icon: Icons.description_outlined,
+          subtitle: 'Tạo, quản lý và xuất đề',
+          route: AppRoutes.exams,
+        ),
       const _MenuShortcut(
         label: 'Danh mục môn học',
         icon: Icons.menu_book_outlined,
         subtitle: 'Môn học và chủ đề',
         route: AppRoutes.subjectCatalog,
+      ),
+      const _MenuShortcut(
+        label: 'Gamification',
+        icon: Icons.sports_esports_outlined,
+        subtitle: 'Minigame, điểm danh và xếp hạng',
+        route: AppRoutes.gamification,
+      ),
+      _MenuShortcut(
+        label: role == 'ADMIN' ? 'Quản lý huy hiệu' : 'Huy hiệu',
+        icon: Icons.workspace_premium_outlined,
+        subtitle: role == 'ADMIN'
+            ? 'Tạo, cấp và thu hồi huy hiệu'
+            : 'Danh hiệu và thành tích của tôi',
+        route: AppRoutes.badges,
       ),
       ..._commonShortcuts,
     ];
@@ -92,7 +120,7 @@ class MenuScreen extends StatelessWidget {
               crossAxisCount: 2,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
-              childAspectRatio: 2.1,
+              childAspectRatio: 1.55,
             ),
             itemCount: shortcuts.length,
             itemBuilder: (context, index) {
@@ -195,31 +223,30 @@ class _ShortcutCard extends StatelessWidget {
         onTap:
             shortcut.route == null ? null : () => context.push(shortcut.route!),
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
+          padding: const EdgeInsets.all(11),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Icon(shortcut.icon, color: AppColors.primary, size: 28),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      shortcut.label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      shortcut.subtitle,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+              Icon(shortcut.icon, color: AppColors.primary, size: 26),
+              const SizedBox(height: 7),
+              Text(
+                shortcut.label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  height: 1.15,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                shortcut.subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 10.5,
                 ),
               ),
             ],

@@ -16,12 +16,28 @@ import '../../modules/auth/cubit/auth_state.dart';
 import '../../modules/auth/screen/change_password_screen.dart';
 import '../../modules/auth/screen/login_screen.dart';
 import '../../modules/auth/screen/splash_screen.dart';
+import '../../modules/badge/cubit/badge_cubit.dart';
+import '../../modules/badge/repository/badge_repository.dart';
+import '../../modules/badge/screen/badge_screen.dart';
+import '../../modules/exam/cubit/exam_cubit.dart';
+import '../../modules/exam/repository/exam_repository.dart';
+import '../../modules/exam/screen/exam_detail_screen.dart';
+import '../../modules/exam/screen/exam_list_screen.dart';
+import '../../modules/exam/screen/generate_exam_screen.dart';
+import '../../modules/exam/screen/question_bank_export_screen.dart';
+import '../../modules/gamification/cubit/gamification_cubit.dart';
+import '../../modules/gamification/repository/gamification_repository.dart';
+import '../../modules/gamification/screen/gamification_screen.dart';
 import '../../modules/home/cubit/home_cubit.dart';
 import '../../modules/home/screen/home_shell_screen.dart';
 import '../../modules/profile/cubit/profile_cubit.dart';
 import '../../modules/profile/repository/user_repository.dart';
 import '../../modules/profile/screen/edit_profile_screen.dart';
 import '../../modules/profile/screen/public_profile_screen.dart';
+import '../../modules/question_interaction/cubit/question_interaction_cubit.dart';
+import '../../modules/question_interaction/repository/question_interaction_repository.dart';
+import '../../modules/question_interaction/screen/practice_catalog_screen.dart';
+import '../../modules/question_interaction/screen/practice_session_screen.dart';
 import '../../modules/question_review/cubit/question_review_cubit.dart';
 import '../../modules/question_review/repository/question_review_repository.dart';
 import '../../modules/question_review/screen/duplicate_matches_screen.dart';
@@ -357,6 +373,115 @@ class AppRouter {
             );
           },
         ),
+        GoRoute(
+          path: AppRoutes.practiceCatalog,
+          builder: (context, state) {
+            return BlocProvider<QuestionInteractionCubit>(
+              create: (context) => QuestionInteractionCubit(
+                context.read<QuestionInteractionRepository>(),
+              )..loadCatalog(),
+              child: const PracticeCatalogScreen(),
+            );
+          },
+        ),
+        GoRoute(
+          path: '${AppRoutes.practiceCatalog}/:sessionId',
+          builder: (context, state) {
+            final sessionId =
+                int.tryParse(state.pathParameters['sessionId'] ?? '');
+            if (sessionId == null || sessionId <= 0) {
+              return const _InvalidSessionIdScreen();
+            }
+            return BlocProvider<QuestionInteractionCubit>(
+              create: (context) => QuestionInteractionCubit(
+                context.read<QuestionInteractionRepository>(),
+              )..loadSession(sessionId),
+              child: PracticeSessionScreen(sessionId: sessionId),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.exams,
+          builder: (context, state) {
+            return BlocProvider<ExamCubit>(
+              create: (context) => ExamCubit(
+                context.read<ExamRepository>(),
+                context.read<AcademicRepository>(),
+              )..loadExams(),
+              child: const ExamListScreen(),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.generateExam,
+          builder: (context, state) {
+            return BlocProvider<ExamCubit>(
+              create: (context) => ExamCubit(
+                context.read<ExamRepository>(),
+                context.read<AcademicRepository>(),
+              )..prepareGenerator(),
+              child: const GenerateExamScreen(),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.exportQuestionBank,
+          builder: (context, state) {
+            return BlocProvider<ExamCubit>(
+              create: (context) => ExamCubit(
+                context.read<ExamRepository>(),
+                context.read<AcademicRepository>(),
+              )..prepareGenerator(),
+              child: const QuestionBankExportScreen(),
+            );
+          },
+        ),
+        GoRoute(
+          path: '${AppRoutes.exams}/:examId',
+          builder: (context, state) {
+            final examId = int.tryParse(state.pathParameters['examId'] ?? '');
+            if (examId == null || examId <= 0) {
+              return const _InvalidExamIdScreen();
+            }
+            return BlocProvider<ExamCubit>(
+              create: (context) => ExamCubit(
+                context.read<ExamRepository>(),
+                context.read<AcademicRepository>(),
+              )..loadDetail(examId),
+              child: ExamDetailScreen(examId: examId),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.gamification,
+          builder: (context, state) {
+            final role = _authCubit.state.session?.role ?? '';
+            return BlocProvider<GamificationCubit>(
+              create: (context) => GamificationCubit(
+                context.read<GamificationRepository>(),
+                context.read<AcademicRepository>(),
+                context.read<SubmissionRepository>(),
+                role: role,
+              )..loadDashboard(),
+              child: const GamificationScreen(),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.badges,
+          builder: (context, state) {
+            final isAdmin =
+                _authCubit.state.session?.role.toUpperCase() == 'ADMIN';
+            return BlocProvider<BadgeCubit>(
+              create: (context) => BadgeCubit(
+                context.read<BadgeRepository>(),
+                context.read<AcademicRepository>(),
+                isAdmin: isAdmin,
+              )..load(),
+              child: BadgeScreen(isAdmin: isAdmin),
+            );
+          },
+        ),
       ],
     );
   }
@@ -448,6 +573,17 @@ class _InvalidSubjectIdScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       body: Center(child: Text('ID môn học không hợp lệ.')),
+    );
+  }
+}
+
+class _InvalidExamIdScreen extends StatelessWidget {
+  const _InvalidExamIdScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(child: Text('ID đề thi không hợp lệ.')),
     );
   }
 }
