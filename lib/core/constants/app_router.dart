@@ -2,6 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../modules/academic_management/cubit/course_class_cubit.dart';
+import '../../modules/academic_management/cubit/subject_catalog_cubit.dart';
+import '../../modules/academic_management/model/academic_models.dart';
+import '../../modules/academic_management/repository/academic_repository.dart';
+import '../../modules/academic_management/screen/course_class_detail_screen.dart';
+import '../../modules/academic_management/screen/course_classes_screen.dart';
+import '../../modules/academic_management/screen/create_course_class_screen.dart';
+import '../../modules/academic_management/screen/subject_catalog_screen.dart';
+import '../../modules/academic_management/screen/subject_topics_screen.dart';
 import '../../modules/auth/cubit/auth_cubit.dart';
 import '../../modules/auth/cubit/auth_state.dart';
 import '../../modules/auth/screen/change_password_screen.dart';
@@ -13,9 +22,16 @@ import '../../modules/profile/cubit/profile_cubit.dart';
 import '../../modules/profile/repository/user_repository.dart';
 import '../../modules/profile/screen/edit_profile_screen.dart';
 import '../../modules/profile/screen/public_profile_screen.dart';
+import '../../modules/question_review/cubit/question_review_cubit.dart';
+import '../../modules/question_review/repository/question_review_repository.dart';
+import '../../modules/question_review/screen/duplicate_matches_screen.dart';
+import '../../modules/question_review/screen/edit_review_question_screen.dart';
+import '../../modules/question_review/screen/question_review_detail_screen.dart';
+import '../../modules/question_review/screen/question_review_list_screen.dart';
 import '../../modules/question_submission/cubit/submission_cubit.dart';
 import '../../modules/question_submission/repository/submission_repository.dart';
 import '../../modules/question_submission/screen/propose_submission_screen.dart';
+import '../../modules/question_submission/screen/edit_submission_screen.dart';
 import '../../modules/question_submission/screen/submission_detail_screen.dart';
 import '../../modules/question_submission/screen/submissions_screen.dart';
 import '../utilities/go_router_refresh_stream.dart';
@@ -101,8 +117,25 @@ class AppRouter {
           builder: (context, state) {
             return BlocProvider<SubmissionCubit>(
               create: (context) =>
-                  SubmissionCubit(context.read<SubmissionRepository>()),
+                  SubmissionCubit(context.read<SubmissionRepository>())
+                    ..loadEnrolledCourseClasses(),
               child: const ProposeSubmissionScreen(),
+            );
+          },
+        ),
+        GoRoute(
+          path: '${AppRoutes.submissions}/:sessionId/edit',
+          builder: (context, state) {
+            final sessionId =
+                int.tryParse(state.pathParameters['sessionId'] ?? '');
+            if (sessionId == null || sessionId <= 0) {
+              return const _InvalidSessionIdScreen();
+            }
+            return BlocProvider<SubmissionCubit>(
+              create: (context) =>
+                  SubmissionCubit(context.read<SubmissionRepository>())
+                    ..loadDetail(sessionId),
+              child: EditSubmissionScreen(sessionId: sessionId),
             );
           },
         ),
@@ -119,6 +152,208 @@ class AppRouter {
                   SubmissionCubit(context.read<SubmissionRepository>())
                     ..loadDetail(sessionId),
               child: SubmissionDetailScreen(sessionId: sessionId),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.questionReviews,
+          builder: (context, state) {
+            return BlocProvider<QuestionReviewCubit>(
+              create: (context) => QuestionReviewCubit(
+                context.read<QuestionReviewRepository>(),
+              )..loadSessions(),
+              child: const QuestionReviewListScreen(),
+            );
+          },
+        ),
+        GoRoute(
+          path:
+              '${AppRoutes.questionReviews}/:sessionId/questions/:questionId/edit',
+          builder: (context, state) {
+            final sessionId =
+                int.tryParse(state.pathParameters['sessionId'] ?? '');
+            final questionId =
+                int.tryParse(state.pathParameters['questionId'] ?? '');
+            if (sessionId == null || sessionId <= 0) {
+              return const _InvalidSessionIdScreen();
+            }
+            if (questionId == null || questionId <= 0) {
+              return const _InvalidQuestionIdScreen();
+            }
+            return MultiBlocProvider(
+              providers: <BlocProvider<dynamic>>[
+                BlocProvider<QuestionReviewCubit>(
+                  create: (context) => QuestionReviewCubit(
+                    context.read<QuestionReviewRepository>(),
+                  )..loadDetail(sessionId),
+                ),
+                BlocProvider<SubjectCatalogCubit>(
+                  create: (context) => SubjectCatalogCubit(
+                    context.read<AcademicRepository>(),
+                  ),
+                ),
+              ],
+              child: EditReviewQuestionScreen(
+                sessionId: sessionId,
+                questionId: questionId,
+              ),
+            );
+          },
+        ),
+        GoRoute(
+          path:
+              '${AppRoutes.questionReviews}/:sessionId/questions/:questionId/duplicate-matches',
+          builder: (context, state) {
+            final sessionId =
+                int.tryParse(state.pathParameters['sessionId'] ?? '');
+            final questionId =
+                int.tryParse(state.pathParameters['questionId'] ?? '');
+            if (sessionId == null || sessionId <= 0) {
+              return const _InvalidSessionIdScreen();
+            }
+            if (questionId == null || questionId <= 0) {
+              return const _InvalidQuestionIdScreen();
+            }
+            return BlocProvider<QuestionReviewCubit>(
+              create: (context) => QuestionReviewCubit(
+                context.read<QuestionReviewRepository>(),
+              )..loadDuplicateMatches(
+                  sessionId: sessionId,
+                  questionId: questionId,
+                ),
+              child: DuplicateMatchesScreen(
+                sessionId: sessionId,
+                questionId: questionId,
+              ),
+            );
+          },
+        ),
+        GoRoute(
+          path: '${AppRoutes.questionReviews}/:sessionId',
+          builder: (context, state) {
+            final sessionId =
+                int.tryParse(state.pathParameters['sessionId'] ?? '');
+            if (sessionId == null || sessionId <= 0) {
+              return const _InvalidSessionIdScreen();
+            }
+            return BlocProvider<QuestionReviewCubit>(
+              create: (context) => QuestionReviewCubit(
+                context.read<QuestionReviewRepository>(),
+              )..loadDetail(sessionId),
+              child: QuestionReviewDetailScreen(sessionId: sessionId),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.courseClasses,
+          builder: (context, state) {
+            return BlocProvider<CourseClassCubit>(
+              create: (context) => CourseClassCubit(
+                context.read<AcademicRepository>(),
+              )..loadMyCourseClasses(),
+              child: const CourseClassesScreen(),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.createCourseClass,
+          builder: (context, state) {
+            final isAdmin =
+                _authCubit.state.session?.role.toUpperCase() == 'ADMIN';
+            return MultiBlocProvider(
+              providers: <BlocProvider<dynamic>>[
+                BlocProvider<CourseClassCubit>(
+                  create: (context) {
+                    final cubit = CourseClassCubit(
+                      context.read<AcademicRepository>(),
+                    );
+                    if (isAdmin) {
+                      cubit.loadLecturers();
+                    }
+                    return cubit;
+                  },
+                ),
+                BlocProvider<SubjectCatalogCubit>(
+                  create: (context) => SubjectCatalogCubit(
+                    context.read<AcademicRepository>(),
+                  )..loadSubjects(),
+                ),
+              ],
+              child: CreateCourseClassScreen(isAdmin: isAdmin),
+            );
+          },
+        ),
+        GoRoute(
+          path: '${AppRoutes.courseClasses}/:courseClassId',
+          builder: (context, state) {
+            final courseClassId = int.tryParse(
+              state.pathParameters['courseClassId'] ?? '',
+            );
+            if (courseClassId == null || courseClassId <= 0) {
+              return const _InvalidCourseClassIdScreen();
+            }
+            return BlocProvider<CourseClassCubit>(
+              create: (context) => CourseClassCubit(
+                context.read<AcademicRepository>(),
+              )..loadDetail(courseClassId),
+              child: CourseClassDetailScreen(courseClassId: courseClassId),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.subjectCatalog,
+          builder: (context, state) {
+            return BlocProvider<SubjectCatalogCubit>(
+              create: (context) => SubjectCatalogCubit(
+                context.read<AcademicRepository>(),
+              )..loadSubjects(),
+              child: const SubjectCatalogScreen(),
+            );
+          },
+        ),
+        GoRoute(
+          path: '${AppRoutes.subjectCatalog}/:subjectId/topics',
+          builder: (context, state) {
+            final subjectId =
+                int.tryParse(state.pathParameters['subjectId'] ?? '');
+            if (subjectId == null || subjectId <= 0) {
+              return const _InvalidSubjectIdScreen();
+            }
+            final subject = state.extra is SubjectCatalogItem
+                ? state.extra! as SubjectCatalogItem
+                : null;
+            return BlocProvider<SubjectCatalogCubit>(
+              create: (context) => SubjectCatalogCubit(
+                context.read<AcademicRepository>(),
+              )..loadTopics(subjectId, canManage: false),
+              child: SubjectTopicsScreen(
+                subjectId: subjectId,
+                canManage: false,
+                subject: subject,
+              ),
+            );
+          },
+        ),
+        GoRoute(
+          path: '${AppRoutes.subjectCatalog}/:subjectId/topics/manage',
+          builder: (context, state) {
+            final subjectId =
+                int.tryParse(state.pathParameters['subjectId'] ?? '');
+            if (subjectId == null || subjectId <= 0) {
+              return const _InvalidSubjectIdScreen();
+            }
+            final subject = state.extra is SubjectCatalogItem
+                ? state.extra! as SubjectCatalogItem
+                : null;
+            return BlocProvider<SubjectCatalogCubit>(
+              create: (context) => SubjectCatalogCubit(
+                context.read<AcademicRepository>(),
+              )..loadTopics(subjectId, canManage: true),
+              child: SubjectTopicsScreen(
+                subjectId: subjectId,
+                canManage: true,
+                subject: subject,
+              ),
             );
           },
         ),
@@ -180,6 +415,39 @@ class _InvalidSessionIdScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       body: Center(child: Text('ID phiên đề xuất không hợp lệ.')),
+    );
+  }
+}
+
+class _InvalidQuestionIdScreen extends StatelessWidget {
+  const _InvalidQuestionIdScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(child: Text('ID câu hỏi không hợp lệ.')),
+    );
+  }
+}
+
+class _InvalidCourseClassIdScreen extends StatelessWidget {
+  const _InvalidCourseClassIdScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(child: Text('ID lớp học phần không hợp lệ.')),
+    );
+  }
+}
+
+class _InvalidSubjectIdScreen extends StatelessWidget {
+  const _InvalidSubjectIdScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(child: Text('ID môn học không hợp lệ.')),
     );
   }
 }

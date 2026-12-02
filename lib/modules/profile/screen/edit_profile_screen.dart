@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utilities/app_snackbar.dart';
 import '../../../core/utilities/app_toast.dart';
 import '../cubit/profile_cubit.dart';
 import '../cubit/profile_state.dart';
+import '../model/profile_media_upload.dart';
 import '../model/update_profile_request.dart';
 import '../model/user_profile.dart';
 
@@ -20,16 +22,15 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _fullNameController = TextEditingController();
-  final TextEditingController _avatarUrlController = TextEditingController();
-  final TextEditingController _coverUrlController = TextEditingController();
   final TextEditingController _bioController = TextEditingController();
+  final ImagePicker _imagePicker = ImagePicker();
+  String? _avatarUrl;
+  String? _coverUrl;
   bool _initialized = false;
 
   @override
   void dispose() {
     _fullNameController.dispose();
-    _avatarUrlController.dispose();
-    _coverUrlController.dispose();
     _bioController.dispose();
     super.dispose();
   }
@@ -40,8 +41,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
     _initialized = true;
     _fullNameController.text = profile.fullName;
-    _avatarUrlController.text = profile.avatarUrl ?? '';
-    _coverUrlController.text = profile.coverUrl ?? '';
+    _avatarUrl = profile.avatarUrl;
+    _coverUrl = profile.coverUrl;
     _bioController.text = profile.bio ?? '';
   }
 
@@ -53,25 +54,45 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     context.read<ProfileCubit>().updateCurrentUser(
           UpdateProfileRequest(
             fullName: _fullNameController.text.trim(),
-            avatarUrl: _avatarUrlController.text.trim(),
-            coverUrl: _coverUrlController.text.trim(),
+            avatarUrl: _avatarUrl,
+            coverUrl: _coverUrl,
             bio: _bioController.text.trim(),
           ),
         );
   }
 
-  String? _validateUrl(String? value) {
-    final text = value?.trim() ?? '';
-    if (text.isEmpty) {
-      return null;
+  Future<void> _pickAndUpload(
+    ImageSource source,
+    ProfileMediaPurpose purpose,
+  ) async {
+    try {
+      final image = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 88,
+        maxWidth: 2048,
+        maxHeight: 2048,
+        requestFullMetadata: false,
+      );
+      if (image == null || !mounted) {
+        return;
+      }
+      final bytes = await image.readAsBytes();
+      if (!mounted) {
+        return;
+      }
+      await context.read<ProfileCubit>().uploadProfileImage(
+            bytes: bytes,
+            fileName: image.name,
+            purpose: purpose,
+          );
+    } on Object {
+      if (mounted) {
+        AppSnackbar.showError(
+          context,
+          'Không thể đọc ảnh đã chọn. Vui lòng thử lại.',
+        );
+      }
     }
-    final uri = Uri.tryParse(text);
-    if (uri == null ||
-        !uri.hasScheme ||
-        (uri.scheme != 'http' && uri.scheme != 'https')) {
-      return 'URL phải bắt đầu bằng http:// hoặc https://.';
-    }
-    return null;
   }
 
   @override
@@ -83,6 +104,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       listener: (context, state) {
         final message = state.message;
         if (message == null) {
+          return;
+        }
+        if ((state.action == ProfileAction.uploadAvatar ||
+                state.action == ProfileAction.uploadCover) &&
+            state.actionStatus == ProfileActionStatus.success &&
+            state.uploadedMediaUrl != null) {
+          setState(() {
+            if (state.action == ProfileAction.uploadAvatar) {
+              _avatarUrl = state.uploadedMediaUrl;
+            } else {
+              _coverUrl = state.uploadedMediaUrl;
+            }
+          });
+          AppToast.showSuccess(context, message);
+          context.read<ProfileCubit>().consumeAction();
           return;
         }
         if (state.action == ProfileAction.update &&
@@ -102,6 +138,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         }
         final isSaving = state.action == ProfileAction.update &&
             state.actionStatus == ProfileActionStatus.loading;
+        final isUploading = (state.action == ProfileAction.uploadAvatar ||
+                state.action == ProfileAction.uploadCover) &&
+            state.actionStatus == ProfileActionStatus.loading;
+        final isBusy = isSaving || isUploading;
 
         return Scaffold(
           appBar: AppBar(title: const Text('Chỉnh sửa hồ sơ')),
@@ -142,29 +182,43 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _avatarUrlController,
-                          enabled: !isSaving,
-                          validator: _validateUrl,
-                          decoration: const InputDecoration(
-                            labelText: 'URL ảnh đại diện',
-                            prefixIcon: Icon(Icons.account_circle_outlined),
+                        _ProfileImageEditor(
+                          title: 'Ảnh đại diện',
+                          imageUrl: _avatarUrl,
+                          isCover: false,
+                          enabled: !isBusy,
+                          isUploading: isUploading &&
+                              state.action == ProfileAction.uploadAvatar,
+                          onGallery: () => _pickAndUpload(
+                            ImageSource.gallery,
+                            ProfileMediaPurpose.avatar,
+                          ),
+                          onCamera: () => _pickAndUpload(
+                            ImageSource.camera,
+                            ProfileMediaPurpose.avatar,
                           ),
                         ),
                         const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _coverUrlController,
-                          enabled: !isSaving,
-                          validator: _validateUrl,
-                          decoration: const InputDecoration(
-                            labelText: 'URL ảnh bìa',
-                            prefixIcon: Icon(Icons.image_outlined),
+                        _ProfileImageEditor(
+                          title: 'Ảnh bìa',
+                          imageUrl: _coverUrl,
+                          isCover: true,
+                          enabled: !isBusy,
+                          isUploading: isUploading &&
+                              state.action == ProfileAction.uploadCover,
+                          onGallery: () => _pickAndUpload(
+                            ImageSource.gallery,
+                            ProfileMediaPurpose.cover,
+                          ),
+                          onCamera: () => _pickAndUpload(
+                            ImageSource.camera,
+                            ProfileMediaPurpose.cover,
                           ),
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
                           controller: _bioController,
-                          enabled: !isSaving,
+                          enabled: !isBusy,
                           maxLength: 500,
                           minLines: 4,
                           maxLines: 8,
@@ -176,7 +230,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                         const SizedBox(height: 12),
                         FilledButton(
-                          onPressed: isSaving ? null : _submit,
+                          onPressed: isBusy ? null : _submit,
                           child: isSaving
                               ? const SizedBox.square(
                                   dimension: 22,
@@ -195,6 +249,91 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           },
         );
       },
+    );
+  }
+}
+
+class _ProfileImageEditor extends StatelessWidget {
+  const _ProfileImageEditor({
+    required this.title,
+    required this.imageUrl,
+    required this.isCover,
+    required this.enabled,
+    required this.isUploading,
+    required this.onGallery,
+    required this.onCamera,
+  });
+
+  final String title;
+  final String? imageUrl;
+  final bool isCover;
+  final bool enabled;
+  final bool isUploading;
+  final VoidCallback onGallery;
+  final VoidCallback onCamera;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = imageUrl?.isNotEmpty == true
+        ? Image.network(
+            imageUrl!,
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            errorBuilder: (context, error, stackTrace) => const Center(
+              child: Icon(Icons.broken_image_outlined, size: 40),
+            ),
+          )
+        : const Center(child: Icon(Icons.add_photo_alternate_outlined));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          title,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          height: isCover ? 160 : 128,
+          width: isCover ? double.infinity : 128,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            border: Border.all(color: AppColors.divider),
+            borderRadius: BorderRadius.circular(isCover ? 12 : 64),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              image,
+              if (isUploading)
+                const ColoredBox(
+                  color: AppColors.shadow,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: <Widget>[
+            OutlinedButton.icon(
+              onPressed: enabled ? onGallery : null,
+              icon: const Icon(Icons.photo_library_outlined),
+              label: const Text('Chọn ảnh'),
+            ),
+            OutlinedButton.icon(
+              onPressed: enabled ? onCamera : null,
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: const Text('Chụp ảnh'),
+            ),
+          ],
+        ),
+        const Text(
+          'Tối đa 4 MB, không hỗ trợ ảnh động.',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        ),
+      ],
     );
   }
 }

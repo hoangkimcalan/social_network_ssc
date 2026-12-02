@@ -25,13 +25,15 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> restoreSession() async {
     emit(state.copyWith(sessionStatus: AuthSessionStatus.checking));
     try {
-      final hasSession = await _repository.hasSession();
+      final session = await _repository.restoreSession();
       emit(
         state.copyWith(
-          sessionStatus: hasSession
+          sessionStatus: session != null
               ? AuthSessionStatus.authenticated
               : AuthSessionStatus.unauthenticated,
           actionStatus: AuthActionStatus.idle,
+          session: session,
+          clearSession: session == null,
           clearMessage: true,
         ),
       );

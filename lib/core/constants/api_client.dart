@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 
+import '../utilities/client_platform.dart';
+import '../utilities/dio_cookie_adapter_stub.dart'
+    if (dart.library.html) '../utilities/dio_cookie_adapter_web.dart';
 import '../utilities/token_storage.dart';
 import 'api_envelope.dart';
 import 'api_paths.dart';
@@ -16,6 +19,8 @@ class ApiClient {
   })  : _tokenStorage = tokenStorage,
         _dio = dio ?? Dio(_baseOptions()),
         _refreshDio = Dio(_baseOptions()) {
+    configureDioCookies(_dio);
+    configureDioCookies(_refreshDio);
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: _onRequest,
@@ -68,15 +73,21 @@ class ApiClient {
   Future<Map<String, dynamic>> post(
     String path, {
     Object? data,
+    Map<String, dynamic>? queryParameters,
+    String? contentType,
     bool requiresAuth = true,
   }) {
     return _request(
       () => _dio.post<Object?>(
         path,
         data: data,
-        options: Options(extra: <String, dynamic>{
-          _requiresAuthKey: requiresAuth,
-        }),
+        queryParameters: queryParameters,
+        options: Options(
+          contentType: contentType,
+          extra: <String, dynamic>{
+            _requiresAuthKey: requiresAuth,
+          },
+        ),
       ),
     );
   }
@@ -167,7 +178,9 @@ class ApiClient {
         request.extra[_requiresAuthKey] != false &&
         request.extra[_hasRetriedKey] != true &&
         request.path != ApiPaths.login &&
-        request.path != ApiPaths.refresh;
+        request.path != ApiPaths.nativeLogin &&
+        request.path != ApiPaths.refresh &&
+        request.path != ApiPaths.nativeRefresh;
 
     if (!canRefresh) {
       handler.next(error);
@@ -197,19 +210,23 @@ class ApiClient {
   }
 
   Future<String> _performRefresh() async {
-    final refreshToken = await _tokenStorage.readRefreshToken();
-    if (refreshToken?.isNotEmpty != true) {
-      throw const ApiException(
-        code: ApiResponseCodes.tokenInvalidOrExpired,
-        message: 'Phiên đăng nhập đã hết hạn.',
-        httpStatus: 401,
+    final Response<Object?> response;
+    if (ClientPlatform.isWeb) {
+      response = await _refreshDio.post<Object?>(ApiPaths.refresh);
+    } else {
+      final refreshToken = await _tokenStorage.readRefreshToken();
+      if (refreshToken?.isNotEmpty != true) {
+        throw const ApiException(
+          code: ApiResponseCodes.tokenInvalidOrExpired,
+          message: 'Phiên đăng nhập đã hết hạn.',
+          httpStatus: 401,
+        );
+      }
+      response = await _refreshDio.post<Object?>(
+        ApiPaths.nativeRefresh,
+        data: <String, dynamic>{'refresh_token': refreshToken},
       );
     }
-
-    final response = await _refreshDio.post<Object?>(
-      ApiPaths.refresh,
-      data: <String, dynamic>{'refresh_token': refreshToken},
-    );
     final body = response.data;
     if (body is! Map) {
       throw const ApiException(
@@ -222,17 +239,22 @@ class ApiClient {
     final data = envelope.requireDataMap();
     final accessToken = data['access_token']?.toString() ?? '';
     final rotatedRefreshToken = data['refresh_token']?.toString() ?? '';
-    if (accessToken.isEmpty || rotatedRefreshToken.isEmpty) {
+    if (accessToken.isEmpty ||
+        (!ClientPlatform.isWeb && rotatedRefreshToken.isEmpty)) {
       throw const ApiException(
         code: ApiResponseCodes.invalidParameterType,
         message: 'Máy chủ không trả về đầy đủ cặp token mới.',
       );
     }
 
-    await _tokenStorage.saveTokens(
-      accessToken: accessToken,
-      refreshToken: rotatedRefreshToken,
-    );
+    if (ClientPlatform.isWeb) {
+      await _tokenStorage.saveAccessToken(accessToken);
+    } else {
+      await _tokenStorage.saveTokens(
+        accessToken: accessToken,
+        refreshToken: rotatedRefreshToken,
+      );
+    }
     return accessToken;
   }
 

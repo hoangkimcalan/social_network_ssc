@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/error_response.dart';
+import '../model/profile_media_upload.dart';
 import '../model/update_profile_request.dart';
 import '../model/user_profile.dart';
 import '../repository/user_repository.dart';
@@ -49,6 +53,110 @@ class ProfileCubit extends Cubit<ProfileState> {
         'Không thể cập nhật hồ sơ. Vui lòng thử lại.',
       );
     }
+  }
+
+  Future<void> uploadProfileImage({
+    required Uint8List bytes,
+    required String fileName,
+    required ProfileMediaPurpose purpose,
+  }) async {
+    final action = purpose == ProfileMediaPurpose.avatar
+        ? ProfileAction.uploadAvatar
+        : ProfileAction.uploadCover;
+    final validationMessage = _validateProfileImage(bytes, fileName);
+    if (validationMessage != null) {
+      _emitActionFailure(action, validationMessage);
+      return;
+    }
+
+    emit(
+      state.copyWith(
+        action: action,
+        actionStatus: ProfileActionStatus.loading,
+        clearMessage: true,
+        clearUploadedMediaUrl: true,
+      ),
+    );
+    try {
+      final result = await _repository.uploadProfileImage(
+        bytes: bytes,
+        fileName: fileName,
+        purpose: purpose,
+      );
+      emit(
+        state.copyWith(
+          action: action,
+          actionStatus: ProfileActionStatus.success,
+          uploadedMediaUrl: result.url,
+          message: purpose == ProfileMediaPurpose.avatar
+              ? 'Đã tải ảnh đại diện lên.'
+              : 'Đã tải ảnh bìa lên.',
+        ),
+      );
+    } on ApiException catch (error) {
+      _emitActionFailure(action, error.message);
+    } on Object {
+      _emitActionFailure(action, 'Không thể tải ảnh lên. Vui lòng thử lại.');
+    }
+  }
+
+  String? _validateProfileImage(Uint8List bytes, String fileName) {
+    if (bytes.isEmpty) {
+      return 'Tệp ảnh không có dữ liệu.';
+    }
+    if (bytes.lengthInBytes > AppConstants.maxImageBytes) {
+      return 'Ảnh không được vượt quá 4 MB.';
+    }
+    final extension = fileName.split('.').last.toLowerCase();
+    if (extension == 'gif' || _hasAnimatedImageSignature(bytes)) {
+      return 'Ứng dụng không hỗ trợ ảnh động.';
+    }
+    const supportedExtensions = <String>{
+      'jpg',
+      'jpeg',
+      'png',
+      'webp',
+      'heic',
+      'heif',
+    };
+    if (!supportedExtensions.contains(extension)) {
+      return 'Định dạng ảnh không được hỗ trợ.';
+    }
+    return null;
+  }
+
+  bool _hasAnimatedImageSignature(Uint8List bytes) {
+    final signature = String.fromCharCodes(
+      bytes.take(bytes.lengthInBytes < 24 ? bytes.lengthInBytes : 24),
+    );
+    if (signature.startsWith('GIF87a') || signature.startsWith('GIF89a')) {
+      return true;
+    }
+    if (signature.startsWith('RIFF') &&
+        signature.contains('WEBP') &&
+        _containsAscii(bytes, 'ANIM')) {
+      return true;
+    }
+    return signature.startsWith('\u0089PNG') && _containsAscii(bytes, 'acTL');
+  }
+
+  bool _containsAscii(Uint8List bytes, String value) {
+    final pattern = value.codeUnits;
+    for (var index = 0;
+        index <= bytes.lengthInBytes - pattern.length;
+        index++) {
+      var matches = true;
+      for (var offset = 0; offset < pattern.length; offset++) {
+        if (bytes[index + offset] != pattern[offset]) {
+          matches = false;
+          break;
+        }
+      }
+      if (matches) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<void> sendFriendRequest(int userId) {
@@ -146,6 +254,7 @@ class ProfileCubit extends Cubit<ProfileState> {
         action: ProfileAction.none,
         actionStatus: ProfileActionStatus.idle,
         clearMessage: true,
+        clearUploadedMediaUrl: true,
       ),
     );
   }

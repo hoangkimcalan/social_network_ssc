@@ -1,13 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 import 'package:socialnetwork/core/constants/api_paths.dart';
+import 'package:socialnetwork/core/constants/api_envelope.dart';
 import 'package:socialnetwork/core/constants/api_response_codes.dart';
 import 'package:socialnetwork/core/constants/app_routes.dart';
 import 'package:socialnetwork/core/utilities/input_validators.dart';
+import 'package:socialnetwork/core/utilities/app_dialog_action_row.dart';
+import 'package:socialnetwork/modules/academic_management/model/academic_models.dart';
 import 'package:socialnetwork/modules/home/cubit/home_cubit.dart';
 import 'package:socialnetwork/modules/home/cubit/home_state.dart';
 import 'package:socialnetwork/modules/auth/model/auth_session.dart';
 import 'package:socialnetwork/modules/profile/model/user_profile.dart';
 import 'package:socialnetwork/modules/profile/model/update_profile_request.dart';
+import 'package:socialnetwork/modules/question_review/model/question_review_models.dart';
+import 'package:socialnetwork/modules/question_review/utilities/question_reject_dialog.dart';
+import 'package:socialnetwork/modules/question_review/utilities/question_review_labels.dart';
 import 'package:socialnetwork/modules/question_submission/model/submission_models.dart';
 
 void main() {
@@ -16,11 +23,66 @@ void main() {
       expect(ApiPaths.apiPrefix, '/api/v1');
       expect(ApiPaths.baseUrl, endsWith('/api/v1'));
       expect(ApiPaths.login, '/auth/login');
+      expect(ApiPaths.nativeLogin, '/auth/native/login');
+      expect(ApiPaths.nativeRefresh, '/auth/native/refresh');
+      expect(ApiPaths.nativeLogout, '/auth/native/logout');
       expect(ApiPaths.userById(42), '/users/42');
       expect(ApiPaths.proposeSession, '/sessions/propose');
       expect(
+        ApiPaths.enrolledCourseClasses,
+        '/sessions/my-enrolled-course-classes',
+      );
+      expect(ApiPaths.mediaUpload, '/medias/upload');
+      expect(
         ApiPaths.submissionById(12),
         '/sessions/my-submissions/12',
+      );
+      expect(ApiPaths.answerQuestion(105), '/questions/105/answer');
+      expect(
+        ApiPaths.questionStatistics(105),
+        '/questions/105/statistics',
+      );
+      expect(ApiPaths.rateQuestion(105), '/questions/105/rate');
+      expect(
+        ApiPaths.reviewableSessions,
+        '/lecturer/sessions/reviewable',
+      );
+      expect(
+        ApiPaths.reviewSessionById(12),
+        '/lecturer/sessions/12',
+      );
+      expect(ApiPaths.approveQuestions, '/lecturer/sessions/approve');
+      expect(ApiPaths.rejectQuestions, '/lecturer/sessions/reject');
+      expect(
+        ApiPaths.completeQuestionReview(12),
+        '/lecturer/sessions/12/complete-review',
+      );
+      expect(
+        ApiPaths.lecturerQuestionById(105),
+        '/lecturer/questions/105',
+      );
+      expect(
+        ApiPaths.retryQuestionDuplicateCheck(105),
+        '/lecturer/questions/105/retry-duplicate-check',
+      );
+      expect(
+        ApiPaths.questionDuplicateMatches(12, 105),
+        '/lecturer/sessions/12/questions/105/duplicate-matches',
+      );
+      expect(ApiPaths.courseClasses, '/lecturer/course-classes');
+      expect(
+        ApiPaths.myCourseClasses,
+        '/lecturer/course-classes/my-classes',
+      );
+      expect(
+        ApiPaths.courseClassStudents(52),
+        '/lecturer/course-classes/52/students',
+      );
+      expect(ApiPaths.subjects, '/subjects');
+      expect(ApiPaths.subjectTopics(10), '/subjects/10/topics');
+      expect(
+        ApiPaths.managedSubjectTopicById(10, 37),
+        '/lecturer/subjects/10/topics/37',
       );
     });
 
@@ -77,6 +139,25 @@ void main() {
     expect(session.userId, 7);
     expect(session.role, 'LECTURER');
     expect(session.requiresPasswordChange, isFalse);
+  });
+
+  test('restores authentication role from the current user profile', () {
+    final session = AuthSession.fromProfile(
+      profile: <String, dynamic>{
+        'user_id': 69,
+        'email': 'student@sis.hust.edu.vn',
+        'role': 'STUDENT',
+        'verified': true,
+        'profile_completed': true,
+      },
+      accessToken: 'access',
+      refreshToken: 'refresh',
+    );
+
+    expect(session.userId, 69);
+    expect(session.username, 'student@sis.hust.edu.vn');
+    expect(session.role, 'STUDENT');
+    expect(session.accountState, 'ACTIVE');
   });
 
   test('parses current and public profile response', () {
@@ -145,6 +226,86 @@ void main() {
     );
   });
 
+  test('parses enrolled course classes returned as an envelope list', () {
+    final data = ApiEnvelope.fromJson(<String, dynamic>{
+      'code': '1000',
+      'message': 'Thành công',
+      'data': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'course_class_id': 52,
+          'class_code': '171149',
+          'subject_id': 10,
+          'subject_code': 'IT4788',
+          'subject_name': 'Phát triển ứng dụng đa nền tảng',
+          'semester_id': 20261,
+          'semester_name': '2026.1',
+          'active_semester': true,
+          'can_propose': true,
+        },
+      ],
+    }).requireDataList();
+    final courseClass = EnrolledCourseClass.fromJson(
+      Map<String, dynamic>.from(data.single as Map),
+    );
+
+    expect(courseClass.courseClassId, 52);
+    expect(courseClass.classCode, '171149');
+    expect(courseClass.subjectCode, 'IT4788');
+    expect(courseClass.canPropose, isTrue);
+  });
+
+  test('serializes course class and student assignment contracts', () {
+    const createRequest = CreateCourseClassRequest(
+      classCode: '171149',
+      subjectId: 10,
+    );
+    const assignRequest = AssignStudentsRequest(
+      studentCodes: <String>['20200069'],
+    );
+    final result = AssignStudentsResult.fromJson(<String, dynamic>{
+      'total_enrolled': 1,
+      'already_enrolled_count': 0,
+      'not_found_count': 0,
+      'not_found_codes': <String>[],
+    });
+
+    expect(createRequest.toJson(), <String, dynamic>{
+      'class_code': '171149',
+      'subject_id': 10,
+    });
+    expect(assignRequest.toJson(), <String, dynamic>{
+      'student_codes': <String>['20200069'],
+    });
+    expect(result.totalEnrolled, 1);
+  });
+
+  test('parses subjects and preserves topic version on update', () {
+    final subject = SubjectCatalogItem.fromJson(<String, dynamic>{
+      'subject_id': 10,
+      'code': 'IT4788',
+      'name': 'Phát triển ứng dụng đa nền tảng',
+    });
+    final topic = ManagedSubjectTopic.fromJson(<String, dynamic>{
+      'id': 37,
+      'name': 'Flutter state management',
+      'active': true,
+      'version': 2,
+    });
+    final updateRequest = UpdateTopicRequest(
+      name: topic.name,
+      active: false,
+      version: topic.version,
+    );
+
+    expect(subject.code, 'IT4788');
+    expect(topic.version, 2);
+    expect(updateRequest.toJson(), <String, dynamic>{
+      'name': 'Flutter state management',
+      'active': false,
+      'version': 2,
+    });
+  });
+
   test('parses cursor-based submission pages without duplicate assumptions',
       () {
     final page = SubmissionPage.fromJson(<String, dynamic>{
@@ -163,5 +324,251 @@ void main() {
     expect(page.items.single.sessionId, 101);
     expect(page.after, 101);
     expect(page.hasNext, isTrue);
+  });
+
+  test('serializes submission updates using the current contract', () {
+    const request = UpdateSubmissionRequest(
+      title: 'Bộ câu hỏi đã sửa',
+      questions: <UpdateSubmissionQuestionInput>[
+        UpdateSubmissionQuestionInput(
+          questionId: 105,
+          content: 'Nội dung đã sửa?',
+          options: <QuestionOptionInput>[
+            QuestionOptionInput(key: 'A', text: 'Đúng', isCorrect: true),
+          ],
+          difficulty: 'MEDIUM',
+          source: 'HOMO_SAPIENS',
+          confidence: 3.5,
+        ),
+      ],
+    );
+
+    final json = request.toJson();
+    final question =
+        (json['questions'] as List<dynamic>).single as Map<String, dynamic>;
+    expect(question['question_id'], 105);
+    expect(question['source'], 'HOMO_SAPIENS');
+    expect(question['confidence'], 3.5);
+  });
+
+  test('serializes multi-option answers and stale-data timestamp', () {
+    final request = AnswerQuestionRequest(
+      selectedOptions: const <String>['A', 'C'],
+      questionUpdatedAt: DateTime.utc(2026, 10, 6, 8),
+    );
+
+    expect(request.toJson(), <String, dynamic>{
+      'selected_options': <String>['A', 'C'],
+      'question_updated_at': '2026-10-06T08:00:00.000Z',
+    });
+  });
+
+  test('parses question statistics maps from the response', () {
+    final statistics = QuestionStatistics.fromJson(<String, dynamic>{
+      'total_answer': 150,
+      'correct_rate': 0.78,
+      'option_distribution': <String, dynamic>{'A': 117, 'B': 33},
+      'rating_summary': <String, dynamic>{
+        'avg_rating': 3.85,
+        'total_ratings': 42,
+        'distribution': <String, dynamic>{'4': 20},
+      },
+    });
+
+    expect(statistics.totalAnswers, 150);
+    expect(statistics.optionDistribution['A'], 117);
+    expect(statistics.averageRating, 3.85);
+    expect(statistics.ratingDistribution['4'], 20);
+  });
+
+  test('serializes and parses the current question rating contract', () {
+    const request = RateQuestionRequest(rating: 4, comment: 'Rõ ràng');
+    final result = RateQuestionResult.fromJson(<String, dynamic>{
+      'new_avg_rating': 3.75,
+      'new_rating_count': 12,
+    });
+
+    expect(request.toJson(), <String, dynamic>{
+      'rating': 4,
+      'comment': 'Rõ ràng',
+    });
+    expect(result.averageRating, 3.75);
+    expect(result.ratingCount, 12);
+  });
+
+  test('parses lecturer review data without exposing question source', () {
+    final page = ReviewableSessionPage.fromJson(<String, dynamic>{
+      'items': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'session_id': 12,
+          'topic': 'Hệ điều hành',
+          'subject_code': 'IT4788',
+          'class_code': '171146',
+          'semester_name': '20261',
+          'title': 'Chương 3',
+          'status': 'REVIEWING',
+          'author': <String, dynamic>{'full_name': 'A8F2C1'},
+        },
+      ],
+      'pagination': <String, dynamic>{'after': 12, 'has_next': true},
+    });
+    final detail = ReviewSessionDetail.fromJson(<String, dynamic>{
+      'subject_id': 10,
+      'session_status': 'REVIEWING',
+      'items': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'question_id': 105,
+          'topic_id': 37,
+          'content': 'Câu hỏi?',
+          'image_urls': <String>['https://example.com/question.png'],
+          'source': 'LLM',
+          'can_retry_duplicate_check': true,
+          'options': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'key': 'A',
+              'text': 'Đúng',
+              'is_correct': true,
+            },
+          ],
+          'correct_answer': 'A',
+          'difficulty': 'MEDIUM',
+          'status': 'PENDING',
+          'duplicate_check_status': 'COMPLETE',
+        },
+      ],
+    });
+
+    expect(page.items.single.author.displayName, 'A8F2C1');
+    expect(page.hasNext, isTrue);
+    expect(detail.questions.single.questionId, 105);
+    expect(detail.questions.single.topicId, 37);
+    expect(detail.questions.single.imageUrls, hasLength(1));
+    expect(detail.questions.single.canRetryDuplicateCheck, isTrue);
+    expect(
+      detail.questions.single.toString(),
+      isNot(contains('LLM')),
+    );
+  });
+
+  test('serializes lecturer question edits and parses duplicate matches', () {
+    const request = EditReviewQuestionRequest(
+      topicId: 37,
+      content: 'Câu hỏi đã chỉnh sửa?',
+      explanation: 'Lời giải',
+      difficulty: 'HARD',
+      autoApprove: true,
+      options: <EditQuestionOption>[
+        EditQuestionOption(key: 'A', text: 'Đúng', isCorrect: true),
+        EditQuestionOption(key: 'B', text: 'Sai', isCorrect: false),
+      ],
+    );
+    final match = DuplicateMatch.fromJson(<String, dynamic>{
+      'question_id': 208,
+      'content': 'Câu hỏi tương tự?',
+      'image_urls': <String>['https://example.com/match.png'],
+      'options': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'key': 'A',
+          'text': 'Đáp án',
+          'is_correct': true,
+        },
+      ],
+      'explanation': 'Giải thích',
+    });
+
+    expect(request.toJson(), <String, dynamic>{
+      'topic_id': 37,
+      'content': 'Câu hỏi đã chỉnh sửa?',
+      'options': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'key': 'A',
+          'text': 'Đúng',
+          'is_correct': true,
+        },
+        <String, dynamic>{
+          'key': 'B',
+          'text': 'Sai',
+          'is_correct': false,
+        },
+      ],
+      'explanation': 'Lời giải',
+      'difficulty': 'HARD',
+      'auto_approve': true,
+    });
+    expect(match.questionId, 208);
+    expect(match.options.single.isCorrect, isTrue);
+    expect(match.imageUrls, hasLength(1));
+  });
+
+  test('translates lecturer rejection codes for display', () {
+    expect(
+      QuestionReviewLabels.rejectionReason('INCORRECT_ANSWER'),
+      'Đáp án không chính xác',
+    );
+    expect(
+      QuestionReviewLabels.rejectionReason('AMBIGUOUS_OR_INCOMPLETE'),
+      'Câu hỏi mơ hồ hoặc chưa đầy đủ',
+    );
+  });
+
+  testWidgets('dialog action buttons share one row equally', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 300,
+            child: AppDialogActionRow(
+              cancelLabel: 'Hủy',
+              actionLabel: 'Từ chối',
+              onCancel: () {},
+              onAction: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final cancelWidth = tester.getSize(find.byType(OutlinedButton)).width;
+    final actionWidth = tester.getSize(find.byType(FilledButton)).width;
+    expect(cancelWidth, actionWidth);
+  });
+
+  testWidgets('reject action closes only the dialog route', (tester) async {
+    QuestionRejectionResult? result;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Column(
+              children: <Widget>[
+                const Text('Màn chi tiết kiểm duyệt'),
+                FilledButton(
+                  onPressed: () async {
+                    result = await showDialog<QuestionRejectionResult>(
+                      context: context,
+                      builder: (_) => const QuestionRejectDialog(),
+                    );
+                  },
+                  child: const Text('Mở hộp thoại'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Mở hộp thoại'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuestionRejectDialog), findsOneWidget);
+
+    await tester.tap(find.text('Từ chối'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(QuestionRejectDialog), findsNothing);
+    expect(find.text('Màn chi tiết kiểm duyệt'), findsOneWidget);
+    expect(result?.code, 'UNSPECIFIED');
+    expect(tester.takeException(), isNull);
   });
 }

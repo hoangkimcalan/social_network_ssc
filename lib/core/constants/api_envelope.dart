@@ -36,6 +36,20 @@ class ApiEnvelope {
     return Map<String, dynamic>.from(value);
   }
 
+  List<dynamic> requireDataList() {
+    if (!isSuccess) {
+      throw ApiException(code: code, message: message, data: data);
+    }
+    final value = data;
+    if (value is! List) {
+      throw const ApiException(
+        code: ApiResponseCodes.invalidParameterType,
+        message: 'Dữ liệu phản hồi từ máy chủ không đúng định dạng.',
+      );
+    }
+    return List<dynamic>.from(value);
+  }
+
   void requireSuccess() {
     if (!isSuccess) {
       throw ApiException(code: code, message: message, data: data);

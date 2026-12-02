@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utilities/app_dialog_action_row.dart';
 import '../../../core/utilities/app_snackbar.dart';
 import '../../../core/utilities/app_toast.dart';
 import '../cubit/profile_cubit.dart';
@@ -199,13 +199,11 @@ class _FriendshipButton extends StatelessWidget {
           title: Text(title),
           content: Text(content),
           actions: <Widget>[
-            TextButton(
-              onPressed: () => dialogContext.pop(false),
-              child: const Text('Đóng'),
-            ),
-            FilledButton(
-              onPressed: () => dialogContext.pop(true),
-              child: Text(actionLabel),
+            AppDialogActionRow(
+              cancelLabel: 'Đóng',
+              actionLabel: actionLabel,
+              onCancel: () => Navigator.of(dialogContext).pop(false),
+              onAction: () => Navigator.of(dialogContext).pop(true),
             ),
           ],
         );

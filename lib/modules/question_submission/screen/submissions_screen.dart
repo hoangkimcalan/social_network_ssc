@@ -44,14 +44,22 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final role = context.read<AuthCubit>().state.session?.role.toUpperCase();
+    final role = context.select<AuthCubit, String?>(
+      (cubit) => cubit.state.session?.role.toUpperCase(),
+    );
     final canPropose = role == 'STUDENT';
+    final cannotPropose = role == 'LECTURER' || role == 'ADMIN';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Đề xuất câu hỏi')),
       floatingActionButton: canPropose
           ? FloatingActionButton.extended(
-              onPressed: () => context.push(AppRoutes.proposeSubmission),
+              onPressed: () async {
+                await context.push<void>(AppRoutes.proposeSubmission);
+                if (context.mounted) {
+                  await context.read<SubmissionCubit>().loadSubmissions();
+                }
+              },
               icon: const Icon(Icons.add_rounded),
               label: const Text('Tạo đề xuất'),
             )
@@ -81,7 +89,7 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
 
           final content = state.status == SubmissionStatus.empty
               ? <Widget>[
-                  if (!canPropose) const _LecturerNotice(),
+                  if (cannotPropose) const _LecturerNotice(),
                   const Expanded(
                     child: Center(
                       child: Text('Bạn chưa có phiên đề xuất nào.'),
@@ -89,7 +97,7 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
                   ),
                 ]
               : <Widget>[
-                  if (!canPropose) const _LecturerNotice(),
+                  if (cannotPropose) const _LecturerNotice(),
                   Expanded(
                     child: RefreshIndicator(
                       onRefresh:
@@ -166,7 +174,14 @@ class _SubmissionCard extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => context.push(AppRoutes.submissionDetail(item.sessionId)),
+        onTap: () async {
+          final changed = await context.push<bool>(
+            AppRoutes.submissionDetail(item.sessionId),
+          );
+          if (changed == true && context.mounted) {
+            await context.read<SubmissionCubit>().loadSubmissions();
+          }
+        },
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

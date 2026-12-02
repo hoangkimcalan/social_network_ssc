@@ -1,6 +1,9 @@
+import 'package:dio/dio.dart';
+
 import '../../../core/constants/api_client.dart';
 import '../../../core/constants/api_envelope.dart';
 import '../../../core/constants/api_paths.dart';
+import '../model/profile_media_upload.dart';
 import '../model/update_profile_request.dart';
 import '../model/user_profile.dart';
 
@@ -28,6 +31,27 @@ class UserRepository {
     );
     final data = ApiEnvelope.fromJson(response).requireDataMap();
     return UserProfile.fromJson(data);
+  }
+
+  Future<ProfileMediaUpload> uploadProfileImage({
+    required List<int> bytes,
+    required String fileName,
+    required ProfileMediaPurpose purpose,
+  }) async {
+    final response = await _apiClient.post(
+      ApiPaths.mediaUpload,
+      queryParameters: <String, dynamic>{'purpose': purpose.apiValue},
+      contentType: Headers.multipartFormDataContentType,
+      data: FormData.fromMap(<String, dynamic>{
+        'file': MultipartFile.fromBytes(bytes, filename: fileName),
+      }),
+    );
+    final data = ApiEnvelope.fromJson(response).requireDataMap();
+    final result = ProfileMediaUpload.fromJson(data);
+    if (result.url.isEmpty) {
+      throw const FormatException('Máy chủ không trả về URL ảnh.');
+    }
+    return result;
   }
 
   Future<void> sendFriendRequest(int userId) async {

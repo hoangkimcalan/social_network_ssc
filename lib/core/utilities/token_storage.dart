@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 
@@ -10,14 +11,38 @@ class TokenStorage {
 
   final FlutterSecureStorage _storage;
 
-  Future<String?> readAccessToken() => _storage.read(key: _accessTokenKey);
+  static String? _webAccessToken;
 
-  Future<String?> readRefreshToken() => _storage.read(key: _refreshTokenKey);
+  Future<String?> readAccessToken() {
+    if (kIsWeb) {
+      return Future<String?>.value(_webAccessToken);
+    }
+    return _storage.read(key: _accessTokenKey);
+  }
+
+  Future<String?> readRefreshToken() {
+    if (kIsWeb) {
+      return Future<String?>.value();
+    }
+    return _storage.read(key: _refreshTokenKey);
+  }
+
+  Future<void> saveAccessToken(String accessToken) async {
+    if (kIsWeb) {
+      _webAccessToken = accessToken;
+      return;
+    }
+    await _storage.write(key: _accessTokenKey, value: accessToken);
+  }
 
   Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
   }) async {
+    if (kIsWeb) {
+      _webAccessToken = accessToken;
+      return;
+    }
     await Future.wait(<Future<void>>[
       _storage.write(key: _accessTokenKey, value: accessToken),
       _storage.write(key: _refreshTokenKey, value: refreshToken),
@@ -25,6 +50,9 @@ class TokenStorage {
   }
 
   Future<bool> hasSession() async {
+    if (kIsWeb) {
+      return _webAccessToken?.isNotEmpty == true;
+    }
     final values = await Future.wait<String?>(<Future<String?>>[
       readAccessToken(),
       readRefreshToken(),
@@ -43,6 +71,10 @@ class TokenStorage {
   }
 
   Future<void> clearSession() async {
+    if (kIsWeb) {
+      _webAccessToken = null;
+      return;
+    }
     await Future.wait(<Future<void>>[
       _storage.delete(key: _accessTokenKey),
       _storage.delete(key: _refreshTokenKey),

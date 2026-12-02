@@ -4,7 +4,20 @@ import '../model/submission_models.dart';
 
 enum SubmissionStatus { initial, loading, success, empty, failure }
 
-enum SubmissionAction { none, loadList, loadMore, loadDetail, propose }
+enum CourseClassStatus { initial, loading, success, empty, failure }
+
+enum SubmissionAction {
+  none,
+  loadList,
+  loadMore,
+  loadDetail,
+  propose,
+  update,
+  delete,
+  answer,
+  rate,
+  loadStatistics,
+}
 
 enum SubmissionActionStatus { idle, loading, success, failure }
 
@@ -19,6 +32,14 @@ class SubmissionState extends Equatable {
     this.detail,
     this.proposeResult,
     this.message,
+    this.activeQuestionId,
+    this.answerResult,
+    this.rateResult,
+    this.statistics,
+    this.courseClassStatus = CourseClassStatus.initial,
+    this.courseClasses = const <EnrolledCourseClass>[],
+    this.selectedCourseClassId,
+    this.courseClassMessage,
   });
 
   final SubmissionStatus status;
@@ -30,6 +51,14 @@ class SubmissionState extends Equatable {
   final SubmissionDetail? detail;
   final ProposeSessionResult? proposeResult;
   final String? message;
+  final int? activeQuestionId;
+  final AnswerQuestionResult? answerResult;
+  final RateQuestionResult? rateResult;
+  final QuestionStatistics? statistics;
+  final CourseClassStatus courseClassStatus;
+  final List<EnrolledCourseClass> courseClasses;
+  final int? selectedCourseClassId;
+  final String? courseClassMessage;
 
   SubmissionState copyWith({
     SubmissionStatus? status,
@@ -41,10 +70,24 @@ class SubmissionState extends Equatable {
     SubmissionDetail? detail,
     ProposeSessionResult? proposeResult,
     String? message,
+    int? activeQuestionId,
+    AnswerQuestionResult? answerResult,
+    RateQuestionResult? rateResult,
+    QuestionStatistics? statistics,
+    CourseClassStatus? courseClassStatus,
+    List<EnrolledCourseClass>? courseClasses,
+    int? selectedCourseClassId,
+    String? courseClassMessage,
     bool clearAfter = false,
     bool clearDetail = false,
     bool clearProposeResult = false,
     bool clearMessage = false,
+    bool clearActiveQuestionId = false,
+    bool clearAnswerResult = false,
+    bool clearRateResult = false,
+    bool clearStatistics = false,
+    bool clearSelectedCourseClassId = false,
+    bool clearCourseClassMessage = false,
   }) {
     return SubmissionState(
       status: status ?? this.status,
@@ -57,6 +100,21 @@ class SubmissionState extends Equatable {
       proposeResult:
           clearProposeResult ? null : proposeResult ?? this.proposeResult,
       message: clearMessage ? null : message ?? this.message,
+      activeQuestionId: clearActiveQuestionId
+          ? null
+          : activeQuestionId ?? this.activeQuestionId,
+      answerResult:
+          clearAnswerResult ? null : answerResult ?? this.answerResult,
+      rateResult: clearRateResult ? null : rateResult ?? this.rateResult,
+      statistics: clearStatistics ? null : statistics ?? this.statistics,
+      courseClassStatus: courseClassStatus ?? this.courseClassStatus,
+      courseClasses: courseClasses ?? this.courseClasses,
+      selectedCourseClassId: clearSelectedCourseClassId
+          ? null
+          : selectedCourseClassId ?? this.selectedCourseClassId,
+      courseClassMessage: clearCourseClassMessage
+          ? null
+          : courseClassMessage ?? this.courseClassMessage,
     );
   }
 
@@ -71,5 +129,13 @@ class SubmissionState extends Equatable {
         detail,
         proposeResult,
         message,
+        activeQuestionId,
+        answerResult,
+        rateResult,
+        statistics,
+        courseClassStatus,
+        courseClasses,
+        selectedCourseClassId,
+        courseClassMessage,
       ];
 }

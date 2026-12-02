@@ -21,8 +21,6 @@ class ProposeSubmissionScreen extends StatefulWidget {
 class _ProposeSubmissionScreenState extends State<ProposeSubmissionScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _courseClassIdController =
-      TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _sourceUrlController = TextEditingController();
   final List<_QuestionDraftController> _questions =
@@ -34,7 +32,6 @@ class _ProposeSubmissionScreenState extends State<ProposeSubmissionScreen> {
   @override
   void dispose() {
     _titleController.dispose();
-    _courseClassIdController.dispose();
     _descriptionController.dispose();
     _sourceUrlController.dispose();
     for (final question in _questions) {
@@ -62,11 +59,6 @@ class _ProposeSubmissionScreenState extends State<ProposeSubmissionScreen> {
         : null;
   }
 
-  String? _positiveId(String? value) {
-    final id = int.tryParse(value?.trim() ?? '');
-    return id == null || id <= 0 ? 'ID lớp học phần không hợp lệ.' : null;
-  }
-
   String? _optionalUrl(String? value) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) {
@@ -86,9 +78,14 @@ class _ProposeSubmissionScreenState extends State<ProposeSubmissionScreen> {
     if (_formKey.currentState?.validate() != true) {
       return;
     }
+    final courseClassId =
+        context.read<SubmissionCubit>().state.selectedCourseClassId;
+    if (courseClassId == null) {
+      return;
+    }
     final request = ProposeSessionRequest(
       title: _titleController.text.trim(),
-      courseClassId: int.parse(_courseClassIdController.text.trim()),
+      courseClassId: courseClassId,
       content: _descriptionController.text.trim(),
       sourceUrl: _sourceUrlController.text.trim(),
       questions: _questions.map((draft) {
@@ -135,12 +132,13 @@ class _ProposeSubmissionScreenState extends State<ProposeSubmissionScreen> {
           );
           final sessionId = state.proposeResult!.sessionId;
           context.read<SubmissionCubit>().consumeAction();
-          context.go(AppRoutes.submissionDetail(sessionId));
+          context.pushReplacement(AppRoutes.submissionDetail(sessionId));
         }
       },
       builder: (context, state) {
         final isSubmitting = state.action == SubmissionAction.propose &&
             state.actionStatus == SubmissionActionStatus.loading;
+        final canSubmit = state.courseClassStatus == CourseClassStatus.success;
         return Scaffold(
           appBar: AppBar(title: const Text('Tạo đề xuất câu hỏi')),
           body: SafeArea(
@@ -160,15 +158,14 @@ class _ProposeSubmissionScreenState extends State<ProposeSubmissionScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _courseClassIdController,
+                  _CourseClassField(
+                    state: state,
                     enabled: !isSubmitting,
-                    keyboardType: TextInputType.number,
-                    validator: _positiveId,
-                    decoration: const InputDecoration(
-                      labelText: 'ID lớp học phần',
-                      prefixIcon: Icon(Icons.class_outlined),
-                    ),
+                    onChanged:
+                        context.read<SubmissionCubit>().selectCourseClass,
+                    onRetry: context
+                        .read<SubmissionCubit>()
+                        .loadEnrolledCourseClasses,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -229,7 +226,7 @@ class _ProposeSubmissionScreenState extends State<ProposeSubmissionScreen> {
                   ),
                   const SizedBox(height: 20),
                   FilledButton(
-                    onPressed: isSubmitting ? null : _submit,
+                    onPressed: isSubmitting || !canSubmit ? null : _submit,
                     child: isSubmitting
                         ? const SizedBox.square(
                             dimension: 22,
@@ -247,6 +244,98 @@ class _ProposeSubmissionScreenState extends State<ProposeSubmissionScreen> {
         );
       },
     );
+  }
+}
+
+class _CourseClassField extends StatelessWidget {
+  const _CourseClassField({
+    required this.state,
+    required this.enabled,
+    required this.onChanged,
+    required this.onRetry,
+  });
+
+  final SubmissionState state;
+  final bool enabled;
+  final ValueChanged<int?> onChanged;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    switch (state.courseClassStatus) {
+      case CourseClassStatus.initial:
+      case CourseClassStatus.loading:
+        return const InputDecorator(
+          decoration: InputDecoration(
+            labelText: 'Lớp học phần',
+            prefixIcon: Icon(Icons.class_outlined),
+          ),
+          child: Row(
+            children: <Widget>[
+              SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 12),
+              Text('Đang tải lớp học phần...'),
+            ],
+          ),
+        );
+      case CourseClassStatus.empty:
+        return const InputDecorator(
+          decoration: InputDecoration(
+            labelText: 'Lớp học phần',
+            prefixIcon: Icon(Icons.class_outlined),
+          ),
+          child: Text(
+            'Bạn chưa có lớp học phần đang mở đề xuất câu hỏi.',
+          ),
+        );
+      case CourseClassStatus.failure:
+        return InputDecorator(
+          decoration: const InputDecoration(
+            labelText: 'Lớp học phần',
+            prefixIcon: Icon(Icons.error_outline_rounded),
+          ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  state.courseClassMessage ??
+                      'Không thể tải danh sách lớp học phần.',
+                ),
+              ),
+              TextButton(onPressed: onRetry, child: const Text('Thử lại')),
+            ],
+          ),
+        );
+      case CourseClassStatus.success:
+        return DropdownButtonFormField<int>(
+          value: state.selectedCourseClassId,
+          isExpanded: true,
+          validator: (value) =>
+              value == null ? 'Vui lòng chọn lớp học phần.' : null,
+          decoration: const InputDecoration(
+            labelText: 'Lớp học phần',
+            prefixIcon: Icon(Icons.class_outlined),
+          ),
+          hint: const Text('Chọn lớp học phần'),
+          items: state.courseClasses.map((courseClass) {
+            final subject = courseClass.subjectName.isEmpty
+                ? courseClass.subjectCode
+                : '${courseClass.subjectCode} - ${courseClass.subjectName}';
+            return DropdownMenuItem<int>(
+              value: courseClass.courseClassId,
+              child: Text(
+                '$subject · Lớp ${courseClass.classCode} · ${courseClass.semesterName}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            );
+          }).toList(),
+          onChanged: enabled ? onChanged : null,
+        );
+    }
   }
 }
 

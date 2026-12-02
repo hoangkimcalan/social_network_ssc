@@ -6,19 +6,14 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../auth/cubit/auth_cubit.dart';
 import '../../auth/cubit/auth_state.dart';
+import '../../profile/cubit/profile_cubit.dart';
 import '../cubit/home_cubit.dart';
 import '../cubit/home_state.dart';
 
 class MenuScreen extends StatelessWidget {
   const MenuScreen({super.key});
 
-  static const List<_MenuShortcut> _shortcuts = <_MenuShortcut>[
-    _MenuShortcut(
-      label: 'Đề xuất câu hỏi',
-      icon: Icons.quiz_outlined,
-      subtitle: 'Đề xuất của tôi',
-      route: AppRoutes.submissions,
-    ),
+  static const List<_MenuShortcut> _commonShortcuts = <_MenuShortcut>[
     _MenuShortcut(
       label: 'Ngân hàng đề',
       icon: Icons.account_balance_outlined,
@@ -43,6 +38,39 @@ class MenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final authRole = context.watch<AuthCubit>().state.session?.role;
+    final profileRole = context.watch<ProfileCubit>().state.profile?.role;
+    final role = (authRole ?? profileRole ?? '').toUpperCase();
+    final shortcuts = <_MenuShortcut>[
+      if (role == 'STUDENT')
+        const _MenuShortcut(
+          label: 'Đề xuất câu hỏi',
+          icon: Icons.quiz_outlined,
+          subtitle: 'Đề xuất của tôi',
+          route: AppRoutes.submissions,
+        ),
+      if (role == 'LECTURER' || role == 'ADMIN')
+        const _MenuShortcut(
+          label: 'Duyệt câu hỏi',
+          icon: Icons.fact_check_outlined,
+          subtitle: 'Phiên đang chờ duyệt',
+          route: AppRoutes.questionReviews,
+        ),
+      if (role == 'LECTURER' || role == 'ADMIN')
+        const _MenuShortcut(
+          label: 'Lớp học phần',
+          icon: Icons.school_outlined,
+          subtitle: 'Sinh viên và lớp phụ trách',
+          route: AppRoutes.courseClasses,
+        ),
+      const _MenuShortcut(
+        label: 'Danh mục môn học',
+        icon: Icons.menu_book_outlined,
+        subtitle: 'Môn học và chủ đề',
+        route: AppRoutes.subjectCatalog,
+      ),
+      ..._commonShortcuts,
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('Menu')),
       body: ListView(
@@ -66,9 +94,9 @@ class MenuScreen extends StatelessWidget {
               mainAxisSpacing: 12,
               childAspectRatio: 2.1,
             ),
-            itemCount: _shortcuts.length,
+            itemCount: shortcuts.length,
             itemBuilder: (context, index) {
-              return _ShortcutCard(shortcut: _shortcuts[index]);
+              return _ShortcutCard(shortcut: shortcuts[index]);
             },
           ),
           const SizedBox(height: 24),

@@ -50,6 +50,28 @@ class AuthSession extends Equatable {
     );
   }
 
+  factory AuthSession.fromProfile({
+    required Map<String, dynamic> profile,
+    required String accessToken,
+    required String refreshToken,
+  }) {
+    return AuthSession(
+      userId: _asInt(profile['user_id'] ?? profile['id']),
+      username:
+          profile['username']?.toString() ?? profile['email']?.toString() ?? '',
+      role: profile['role']?.toString() ?? '',
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      avatarUrl: _nullableString(profile['avatar_url']),
+      coverUrl: _nullableString(profile['cover_url']),
+      frameUrl: _nullableString(profile['frame_url']),
+      verified: profile['verified'] == true,
+      profileCompleted: profile['profile_completed'] == true,
+      tokenType: profile['token_type']?.toString() ?? 'ACCESS',
+      accountState: profile['account_state']?.toString() ?? 'ACTIVE',
+    );
+  }
+
   static int _asInt(Object? value) {
     if (value is int) {
       return value;

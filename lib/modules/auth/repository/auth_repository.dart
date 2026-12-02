@@ -21,7 +21,34 @@ class AuthRepository {
 
   Stream<void> get sessionExpired => _apiClient.sessionExpired;
 
-  Future<bool> hasSession() => _tokenStorage.hasSession();
+  Future<AuthSession?> restoreSession() async {
+    if (ClientPlatform.isWeb) {
+      await _apiClient.refreshAccessToken();
+    } else if (!await _tokenStorage.hasSession()) {
+      return null;
+    }
+
+    final response = await _apiClient.get(ApiPaths.currentUser);
+    final profile = ApiEnvelope.fromJson(response).requireDataMap();
+    final accessToken = await _tokenStorage.readAccessToken() ?? '';
+    final refreshToken = await _tokenStorage.readRefreshToken() ?? '';
+    if (accessToken.isEmpty ||
+        (!ClientPlatform.isWeb && refreshToken.isEmpty)) {
+      return null;
+    }
+    final session = AuthSession.fromProfile(
+      profile: profile,
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+    );
+    if (session.userId <= 0 || session.role.isEmpty) {
+      throw const ApiException(
+        code: ApiResponseCodes.invalidParameterType,
+        message: 'Thông tin phiên đăng nhập không đúng định dạng.',
+      );
+    }
+    return session;
+  }
 
   Future<AuthSession> login({
     required String email,
@@ -29,7 +56,7 @@ class AuthRepository {
   }) async {
     final deviceId = await _tokenStorage.getOrCreateDeviceId();
     final response = await _apiClient.post(
-      ApiPaths.login,
+      ClientPlatform.isWeb ? ApiPaths.login : ApiPaths.nativeLogin,
       requiresAuth: false,
       data: <String, dynamic>{
         'email': email.trim(),
@@ -49,23 +76,30 @@ class AuthRepository {
             'Tài khoản cần xác thực email. Chức năng OTP không nằm trong phạm vi .',
       );
     }
-    if (session.accessToken.isEmpty || session.refreshToken.isEmpty) {
+    if (session.accessToken.isEmpty ||
+        (!ClientPlatform.isWeb && session.refreshToken.isEmpty)) {
       throw const ApiException(
         code: ApiResponseCodes.invalidParameterType,
         message: 'Máy chủ không trả về đầy đủ thông tin phiên đăng nhập.',
       );
     }
 
-    await _tokenStorage.saveTokens(
-      accessToken: session.accessToken,
-      refreshToken: session.refreshToken,
-    );
+    if (ClientPlatform.isWeb) {
+      await _tokenStorage.saveAccessToken(session.accessToken);
+    } else {
+      await _tokenStorage.saveTokens(
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+      );
+    }
     return session;
   }
 
   Future<void> logout() async {
     try {
-      final response = await _apiClient.post(ApiPaths.logout);
+      final response = await _apiClient.post(
+        ClientPlatform.isWeb ? ApiPaths.logout : ApiPaths.nativeLogout,
+      );
       ApiEnvelope.fromJson(response).requireSuccess();
     } on Object {
       // Logout phía client vẫn phải hoàn tất nếu server/mạng không khả dụng.

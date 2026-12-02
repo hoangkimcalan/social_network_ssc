@@ -7,6 +7,8 @@ enum ProfileStatus { initial, loading, success, empty, failure }
 enum ProfileAction {
   none,
   update,
+  uploadAvatar,
+  uploadCover,
   sendFriendRequest,
   cancelFriendRequest,
   acceptFriendRequest,
@@ -24,6 +26,7 @@ class ProfileState extends Equatable {
     this.action = ProfileAction.none,
     this.actionStatus = ProfileActionStatus.idle,
     this.friendRequestDirection = FriendRequestDirection.none,
+    this.uploadedMediaUrl,
   });
 
   final ProfileStatus status;
@@ -32,6 +35,7 @@ class ProfileState extends Equatable {
   final ProfileAction action;
   final ProfileActionStatus actionStatus;
   final FriendRequestDirection friendRequestDirection;
+  final String? uploadedMediaUrl;
 
   ProfileState copyWith({
     ProfileStatus? status,
@@ -40,7 +44,9 @@ class ProfileState extends Equatable {
     ProfileAction? action,
     ProfileActionStatus? actionStatus,
     FriendRequestDirection? friendRequestDirection,
+    String? uploadedMediaUrl,
     bool clearMessage = false,
+    bool clearUploadedMediaUrl = false,
   }) {
     return ProfileState(
       status: status ?? this.status,
@@ -50,6 +56,9 @@ class ProfileState extends Equatable {
       actionStatus: actionStatus ?? this.actionStatus,
       friendRequestDirection:
           friendRequestDirection ?? this.friendRequestDirection,
+      uploadedMediaUrl: clearUploadedMediaUrl
+          ? null
+          : uploadedMediaUrl ?? this.uploadedMediaUrl,
     );
   }
 
@@ -61,5 +70,6 @@ class ProfileState extends Equatable {
         action,
         actionStatus,
         friendRequestDirection,
+        uploadedMediaUrl,
       ];
 }

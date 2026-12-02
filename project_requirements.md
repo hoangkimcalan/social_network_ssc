@@ -32,12 +32,15 @@ Thứ tự ưu tiên khi triển khai:
 - Tài khoản test do giảng viên cấp có mật khẩu chứa ký tự đặc biệt, vì vậy validation màn đăng nhập không được từ chối ký tự đặc biệt. Rule tạo mật khẩu mới phải tuân theo backend hiện hành.
 - Màn hình đăng nhập không hiển thị danh sách nhiều tài khoản đã từng đăng nhập.
 - Không cho phép người dùng tự xóa tài khoản.
-- Theo phạm vi hiện tại, client tích hợp `/auth/login`, `/auth/logout`, `/auth/change-password`, `/auth/refresh`, `GET/PUT /users/me` và `GET /users/{userId}`.
+- Flutter native tích hợp `/auth/native/login`, `/auth/native/logout`, `/auth/native/refresh`; Flutter Web/PWA dùng `/auth/login`, `/auth/logout`, `/auth/refresh`. API nghiệp vụ vẫn dùng chung Bearer access token. Client cũng tích hợp `/auth/change-password`, `GET/PUT /users/me` và `GET /users/{userId}`.
+- Ảnh đại diện và ảnh bìa không được nhập URL thủ công. Client chọn/chụp ảnh, upload multipart qua `POST /medias/upload` với `purpose=AVATAR` hoặc `purpose=COVER`, lấy `data.url`, sau đó mới gửi URL đó trong `PUT /users/me`.
+- Swagger cũng hỗ trợ luồng `POST /medias/presign` để upload trực tiếp lên R2 và `POST /medias/verify` để xác minh URL. Màn sửa hồ sơ hiện dùng luồng upload qua backend để giảm độ phức tạp và vẫn đúng contract.
 - Không expose `DELETE /users/me` trên client vì yêu cầu nghiệp vụ không cho người dùng tự xóa tài khoản, dù OpenAPI backend có endpoint lên lịch xóa sau 30 ngày.
 - Không tích hợp `/auth/register`, `/auth/verify` hoặc `/auth/resend-verify`.
 - Access token được gửi bằng `Authorization: Bearer <AT>` và có hạn 15 phút.
 - Refresh token phải được lưu bằng secure storage trên thiết bị; tuyệt đối không log hoặc đưa token vào URL.
 - Khi refresh, chỉ cho phép một refresh chạy tại một thời điểm, thay cả access token và refresh token, rồi retry request nghiệp vụ tối đa một lần.
+- Khi khôi phục phiên sau khi mở lại ứng dụng, client phải tải `GET /users/me` để khôi phục đầy đủ user ID và role; không được chỉ dựa vào việc token còn tồn tại rồi để session/role rỗng.
 - API JSON dùng envelope `code`, `message`, `data`. Xét cả HTTP status và `code`; không so sánh chuỗi `message` để xác định thành công.
 
 Mọi endpoint trên được ghép với base URL có prefix `/api/v1`.
@@ -45,7 +48,7 @@ Mọi endpoint trên được ghép với base URL có prefix `/api/v1`.
 ## 2.1. Contract xác thực Web/native hiện hành
 
 - API có base path `/api/v1`.
-- Trong phạm vi hiện tại, Flutter native đăng nhập bằng `/auth/login` với platform non-WEB và refresh bằng body tại `/auth/refresh` khi banner tương thích Swagger còn bật.
+- Flutter native Android/iOS/desktop đăng nhập bằng `/auth/native/login`, refresh bằng body tại `/auth/native/refresh` và đăng xuất bằng `/auth/native/logout`.
 - Login gửi tối thiểu `email`, `password`, `device_id`, `platform`; có thể gửi thêm `device_name`, `fid`, `os_version`, `app_version` theo schema hiện hành.
 - `device_id` phải là UUID ổn định của installation, không tạo lại ở mỗi request.
 - Flutter Web/PWA dùng `/auth/login` với `platform=WEB`, `/auth/refresh` không có body và `/auth/logout` với Bearer access token.
@@ -61,7 +64,7 @@ Mọi endpoint trên được ghép với base URL có prefix `/api/v1`.
 - Khi banner Swagger báo `AUTH_LEGACY_JSON_ENABLED=true`, `/auth/login` có thể tạm nhận platform non-WEB và `/auth/refresh` có thể tạm nhận refresh token trong body nếu không có cookie.
 - Luồng tương thích có thể trả HTTP 200 và `code=1000` nhưng `message` là cảnh báo; đây là lý do client không được so sánh message với chuỗi `Thành công`.
 - Không trộn cookie và body của các tài khoản khác nhau, không đổi token đã ký WEB/NATIVE sang kênh `LEGACY_JSON`.
-- Backend dự kiến loại bỏ toàn bộ `LEGACY_JSON` sau bảo vệ. Việc dùng `/auth/login` và `/auth/refresh` JSON trong giai đoạn này là quyết định phạm vi do giảng viên giao; khi backend tắt cờ phải chuyển transport sang `/auth/native/*` mà không thay đổi API nghiệp vụ còn lại.
+- Backend dự kiến loại bỏ toàn bộ `LEGACY_JSON` sau bảo vệ. Flutter native không phụ thuộc nhánh tương thích này; `/auth/login` và `/auth/refresh` cũ chỉ còn dành cho Web/cookie theo contract hiện hành.
 
 ### CORS và môi trường chạy
 
@@ -175,8 +178,26 @@ Thiết lập thông báo gồm:
 - Giảng viên có thể chat với AI/LLM ngay trong hệ thống để yêu cầu chỉnh sửa hoặc cải thiện văn phong câu hỏi.
 - Có thể tạo đề thi từ ngân hàng bằng cách chọn ngẫu nhiên hoặc có chủ đích, ưu tiên định dạng single-choice.
 - Client tích hợp `POST /sessions/propose`, `GET /sessions/my-submissions` và `GET /sessions/my-submissions/{sessionId}` theo OpenAPI hiện hành.
+- Client tích hợp `PUT/DELETE /sessions/my-submissions/{sessionId}`. Chỉ chủ sở hữu được sửa hoặc xóa phiên `PENDING`; không hiển thị thao tác này khi phiên đã được xử lý.
+- Sau khi tạo đề xuất, thay màn tạo bằng màn chi tiết nhưng phải giữ màn danh sách trong back stack. Sau khi sửa hoặc xóa, quay về màn trước và tải lại dữ liệu thay vì xóa toàn bộ lịch sử điều hướng.
+- Client tích hợp `POST /questions/{questionId}/answer` với mảng `selected_options` và `GET /questions/{questionId}/statistics` theo OpenAPI hiện hành.
+- Client tích hợp `POST /questions/{questionId}/rate`; `rating` là số nguyên từ 0 đến 4 và `comment` không vượt quá 500 ký tự.
+- Luồng duyệt của giảng viên dùng contract hiện hành: `GET /lecturer/sessions/reviewable`, `GET /lecturer/sessions/{sessionId}`, `PUT /lecturer/questions/{questionId}`, `POST /lecturer/questions/{questionId}/retry-duplicate-check`, `GET /lecturer/sessions/{sessionId}/questions/{questionId}/duplicate-matches`, `POST /lecturer/sessions/approve`, `POST /lecturer/sessions/reject` và `POST /lecturer/sessions/{sessionId}/complete-review`. Ghi quyết định duyệt/từ chối từng câu chưa chốt phiên; chỉ `complete-review` mới khóa kết quả và chuyển phiên sang `RESOLVED`. Các đường dẫn cũ `/sessions/pending`, `/sessions/{sessionId}`, `/sessions/approve`, `/sessions/reject` không tồn tại trong OpenAPI hiện hành và không được gọi từ client.
+- Danh sách/chi tiết duyệt và thao tác duyệt/từ chối chỉ hiển thị cho vai trò `LECTURER` hoặc `ADMIN`. Model/UI dành cho giảng viên không chứa trường nguồn AI/tự làm của câu hỏi.
+- Tài liệu ảnh cũ mô tả `GET /users/{userId}/questions`, nhưng OpenAPI hiện hành không có endpoint này. Endpoint deprecated gần nhất là `GET /users/{userId}/sessions`, chỉ cho phép xem chính tài khoản đang đăng nhập và khuyến nghị dùng `GET /sessions/my-submissions` hoặc `GET /sessions/practice-catalog`. Không tự ánh xạ endpoint cũ sang endpoint khác khi backend chưa xác nhận contract thay thế.
 - Payload đề xuất dùng `course_class_id` và tối thiểu 3 câu hỏi; không dùng `subject_id` từ tài liệu ảnh cũ.
+- Màn tạo đề xuất phải tải lớp học phần bằng `GET /sessions/my-enrolled-course-classes`, chỉ cho chọn các lớp có `can_propose=true` trong dropdown và không cho nhập `course_class_id` thủ công.
 - Chỉ tài khoản sinh viên được tạo phiên đề xuất mới. Tài khoản giảng viên không hiển thị thao tác tạo mới.
+
+## 9.1. Lớp học phần, môn học và chủ đề
+
+- Giảng viên và quản trị viên được quản lý lớp học phần theo nhóm endpoint `/lecturer/course-classes` của OpenAPI hiện hành.
+- Giảng viên chỉ thêm sinh viên vào lớp mình phụ trách. Client gửi danh sách MSSV qua `student_codes`, không yêu cầu nhập user ID thủ công.
+- Màn quản lý lớp phải tải lớp do giảng viên phụ trách bằng `GET /lecturer/course-classes/my-classes`, hiển thị chi tiết và danh sách sinh viên trước khi cho phép thêm sinh viên.
+- Tạo lớp học phần dùng danh mục môn học từ `GET /subjects`. Học kỳ được backend tự chọn theo học kỳ đang hoạt động khi client không truyền `semester_id`.
+- Danh mục môn học và chủ đề công khai dùng `GET /subjects` và `GET /subjects/{subjectId}/topics`, áp dụng cho sinh viên, giảng viên và quản trị viên.
+- Giảng viên chỉ mở chức năng tạo/cập nhật chủ đề từ lớp học phần mình phụ trách. Cập nhật chủ đề phải gửi lại trường `version` để backend kiểm soát xung đột.
+- Các thao tác lớp học phần và quản lý chủ đề chỉ xuất hiện với vai trò `LECTURER` hoặc `ADMIN`; backend vẫn là nguồn quyết định quyền cuối cùng.
 
 ## 10. Minigame và gamification
 
@@ -231,7 +252,7 @@ Thiết lập thông báo gồm:
 
 1. Đối chiếu chức năng với mức ưu tiên MoSCoW.
 2. Đọc lại endpoint và schema tương ứng từ OpenAPI hiện hành.
-3. Xác định đúng transport Web/native; giai đoạn hiện tại dùng nhánh JSON của `/auth/login` và `/auth/refresh` theo phạm vi giảng viên giao, đồng thời phải sẵn sàng đổi sang `/auth/native/*` khi cờ tương thích bị tắt.
+3. Xác định đúng transport Web/native; Flutter native dùng `/auth/native/*`, Flutter Web/PWA dùng `/auth/*` với cookie theo OpenAPI hiện hành.
 4. Kiểm tra các giới hạn client tại mục 13, không tự động expose toàn bộ khả năng backend.
 5. Kiểm tra các quy tắc block, quyền riêng tư và phân quyền ở cả UI, repository và realtime.
 6. Nếu yêu cầu trong file này chưa khớp Swagger, ghi nhận và hỏi lại thay vì tự tạo contract.
