@@ -11,6 +11,10 @@ abstract final class AppSnackbar {
     _show(context, message, AppColors.success);
   }
 
+  static void showInfo(BuildContext context, String message) {
+    _show(context, message, AppColors.primary);
+  }
+
   static void _show(BuildContext context, String message, Color color) {
     final messenger = ScaffoldMessenger.of(context);
     messenger

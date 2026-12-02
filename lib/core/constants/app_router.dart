@@ -19,6 +19,11 @@ import '../../modules/auth/screen/splash_screen.dart';
 import '../../modules/badge/cubit/badge_cubit.dart';
 import '../../modules/badge/repository/badge_repository.dart';
 import '../../modules/badge/screen/badge_screen.dart';
+import '../../modules/chat/cubit/chat_cubit.dart';
+import '../../modules/chat/cubit/conversation_list_cubit.dart';
+import '../../modules/chat/repository/chat_repository.dart';
+import '../../modules/chat/screen/chat_screen.dart';
+import '../../modules/chat/screen/conversations_screen.dart';
 import '../../modules/exam/cubit/exam_cubit.dart';
 import '../../modules/exam/repository/exam_repository.dart';
 import '../../modules/exam/screen/exam_detail_screen.dart';
@@ -27,6 +32,7 @@ import '../../modules/exam/screen/generate_exam_screen.dart';
 import '../../modules/exam/screen/question_bank_export_screen.dart';
 import '../../modules/friendship/cubit/friendship_cubit.dart';
 import '../../modules/friendship/repository/friendship_repository.dart';
+import '../../modules/friendship/screen/friendship_screen.dart';
 import '../../modules/gamification/cubit/gamification_cubit.dart';
 import '../../modules/gamification/repository/gamification_repository.dart';
 import '../../modules/gamification/screen/gamification_screen.dart';
@@ -40,6 +46,7 @@ import '../../modules/profile/screen/public_profile_screen.dart';
 import '../../modules/post/cubit/feed_cubit.dart';
 import '../../modules/post/cubit/post_composer_cubit.dart';
 import '../../modules/post/cubit/post_detail_cubit.dart';
+import '../../modules/post/cubit/profile_posts_cubit.dart';
 import '../../modules/post/repository/post_repository.dart';
 import '../../modules/post/screen/post_composer_screen.dart';
 import '../../modules/post/screen/post_detail_screen.dart';
@@ -60,6 +67,10 @@ import '../../modules/question_submission/screen/propose_submission_screen.dart'
 import '../../modules/question_submission/screen/edit_submission_screen.dart';
 import '../../modules/question_submission/screen/submission_detail_screen.dart';
 import '../../modules/question_submission/screen/submissions_screen.dart';
+import '../../modules/relationship/cubit/relationship_cubit.dart';
+import '../../modules/relationship/repository/relationship_repository.dart';
+import '../../modules/relationship/screen/blocked_users_screen.dart';
+import '../../modules/relationship/screen/follow_relationships_screen.dart';
 import '../utilities/go_router_refresh_stream.dart';
 import 'app_routes.dart';
 
@@ -86,9 +97,10 @@ class AppRouter {
               providers: <BlocProvider<dynamic>>[
                 BlocProvider<HomeCubit>(create: (context) => HomeCubit()),
                 BlocProvider<ProfileCubit>(
-                  create: (context) =>
-                      ProfileCubit(context.read<UserRepository>())
-                        ..loadCurrentUser(),
+                  create: (context) => ProfileCubit(
+                    context.read<UserRepository>(),
+                    context.read<RelationshipRepository>(),
+                  )..loadCurrentUser(),
                 ),
                 BlocProvider<FeedCubit>(
                   create: (context) => FeedCubit(
@@ -101,6 +113,11 @@ class AppRouter {
                       FriendshipCubit(context.read<FriendshipRepository>())
                         ..load(),
                 ),
+                BlocProvider<ConversationListCubit>(
+                  create: (context) => ConversationListCubit(
+                    context.read<ChatRepository>(),
+                  )..load(),
+                ),
               ],
               child: const HomeShellScreen(),
             );
@@ -108,9 +125,19 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.profile,
-          builder: (context, state) => BlocProvider<ProfileCubit>(
-            create: (context) =>
-                ProfileCubit(context.read<UserRepository>())..loadCurrentUser(),
+          builder: (context, state) => MultiBlocProvider(
+            providers: <BlocProvider<dynamic>>[
+              BlocProvider<ProfileCubit>(
+                create: (context) => ProfileCubit(
+                  context.read<UserRepository>(),
+                  context.read<RelationshipRepository>(),
+                )..loadCurrentUser(),
+              ),
+              BlocProvider<ProfilePostsCubit>(
+                create: (context) =>
+                    ProfilePostsCubit(context.read<PostRepository>())..load(),
+              ),
+            ],
             child: const ProfileScreen(),
           ),
         ),
@@ -177,8 +204,10 @@ class AppRouter {
           path: AppRoutes.editProfile,
           builder: (context, state) {
             return BlocProvider<ProfileCubit>(
-              create: (context) => ProfileCubit(context.read<UserRepository>())
-                ..loadCurrentUser(),
+              create: (context) => ProfileCubit(
+                context.read<UserRepository>(),
+                context.read<RelationshipRepository>(),
+              )..loadCurrentUser(),
               child: const EditProfileScreen(),
             );
           },
@@ -190,10 +219,111 @@ class AppRouter {
             if (userId == null || userId <= 0) {
               return const _InvalidUserIdScreen();
             }
-            return BlocProvider<ProfileCubit>(
-              create: (context) => ProfileCubit(context.read<UserRepository>())
-                ..loadUserById(userId),
+            return MultiBlocProvider(
+              providers: <BlocProvider<dynamic>>[
+                BlocProvider<ProfileCubit>(
+                  create: (context) => ProfileCubit(
+                    context.read<UserRepository>(),
+                    context.read<RelationshipRepository>(),
+                  )..loadUserById(userId),
+                ),
+                BlocProvider<ProfilePostsCubit>(
+                  create: (context) => ProfilePostsCubit(
+                    context.read<PostRepository>(),
+                    profileUserId: userId,
+                  )..load(),
+                ),
+              ],
               child: PublicProfileScreen(userId: userId),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.friendships,
+          builder: (context, state) => BlocProvider<FriendshipCubit>(
+            create: (context) =>
+                FriendshipCubit(context.read<FriendshipRepository>())..load(),
+            child: const FriendshipScreen(),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.follows,
+          builder: (context, state) {
+            final initialTab = int.tryParse(
+                  state.uri.queryParameters['tab'] ?? '',
+                ) ??
+                0;
+            return BlocProvider<RelationshipCubit>(
+              create: (context) =>
+                  RelationshipCubit(context.read<RelationshipRepository>())
+                    ..loadFollows(),
+              child: FollowRelationshipsScreen(initialTab: initialTab),
+            );
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.blockedUsers,
+          builder: (context, state) => BlocProvider<RelationshipCubit>(
+            create: (context) =>
+                RelationshipCubit(context.read<RelationshipRepository>())
+                  ..loadBlockedUsers(),
+            child: const BlockedUsersScreen(),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.conversations,
+          builder: (context, state) => BlocProvider<ConversationListCubit>(
+            create: (context) => ConversationListCubit(
+              context.read<ChatRepository>(),
+            )..load(),
+            child: const ConversationsScreen(),
+          ),
+        ),
+        GoRoute(
+          path: '${AppRoutes.conversations}/direct/:targetUserId',
+          builder: (context, state) {
+            final targetUserId =
+                int.tryParse(state.pathParameters['targetUserId'] ?? '');
+            if (targetUserId == null || targetUserId <= 0) {
+              return const _InvalidConversationIdScreen();
+            }
+            final extra = state.extra is Map
+                ? Map<String, dynamic>.from(state.extra! as Map)
+                : const <String, dynamic>{};
+            return BlocProvider<ChatCubit>(
+              create: (context) => ChatCubit(
+                context.read<ChatRepository>(),
+                currentUserId: _authCubit.state.session?.userId ?? 0,
+              )..openDirect(
+                  targetUserId: targetUserId,
+                  targetName: extra['title']?.toString() ?? 'Tin nhắn',
+                  targetAvatarUrl: extra['avatar_url']?.toString(),
+                ),
+              child: const ChatScreen(),
+            );
+          },
+        ),
+        GoRoute(
+          path: '${AppRoutes.conversations}/:conversationId',
+          builder: (context, state) {
+            final conversationId =
+                int.tryParse(state.pathParameters['conversationId'] ?? '');
+            if (conversationId == null || conversationId <= 0) {
+              return const _InvalidConversationIdScreen();
+            }
+            final extra = state.extra is Map
+                ? Map<String, dynamic>.from(state.extra! as Map)
+                : const <String, dynamic>{};
+            return BlocProvider<ChatCubit>(
+              create: (context) => ChatCubit(
+                context.read<ChatRepository>(),
+                currentUserId: _authCubit.state.session?.userId ?? 0,
+              )..openConversation(
+                  conversationId: conversationId,
+                  title: extra['title']?.toString(),
+                  avatarUrl: extra['avatar_url']?.toString(),
+                ),
+              child: const ChatScreen(),
             );
           },
         ),
@@ -679,6 +809,17 @@ class _InvalidExamIdScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       body: Center(child: Text('ID đề thi không hợp lệ.')),
+    );
+  }
+}
+
+class _InvalidConversationIdScreen extends StatelessWidget {
+  const _InvalidConversationIdScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(child: Text('ID cuộc trò chuyện không hợp lệ.')),
     );
   }
 }

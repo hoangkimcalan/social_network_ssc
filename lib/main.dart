@@ -12,6 +12,7 @@ import 'modules/academic_management/repository/academic_repository.dart';
 import 'modules/auth/cubit/auth_cubit.dart';
 import 'modules/auth/repository/auth_repository.dart';
 import 'modules/badge/repository/badge_repository.dart';
+import 'modules/chat/repository/chat_repository.dart';
 import 'modules/exam/repository/exam_repository.dart';
 import 'modules/friendship/repository/friendship_repository.dart';
 import 'modules/gamification/repository/gamification_repository.dart';
@@ -20,6 +21,7 @@ import 'modules/post/repository/post_repository.dart';
 import 'modules/question_interaction/repository/question_interaction_repository.dart';
 import 'modules/question_review/repository/question_review_repository.dart';
 import 'modules/question_submission/repository/submission_repository.dart';
+import 'modules/relationship/repository/relationship_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +45,8 @@ Future<void> main() async {
   final preferences = await SharedPreferences.getInstance();
   final postRepository = PostRepository(apiClient, preferences);
   final friendshipRepository = FriendshipRepository(apiClient);
+  final relationshipRepository = RelationshipRepository(apiClient);
+  final chatRepository = ChatRepository(apiClient, tokenStorage);
   final authCubit = AuthCubit(authRepository);
 
   runApp(
@@ -71,6 +75,10 @@ Future<void> main() async {
         RepositoryProvider<FriendshipRepository>.value(
           value: friendshipRepository,
         ),
+        RepositoryProvider<RelationshipRepository>.value(
+          value: relationshipRepository,
+        ),
+        RepositoryProvider<ChatRepository>.value(value: chatRepository),
       ],
       child: BlocProvider<AuthCubit>.value(
         value: authCubit,

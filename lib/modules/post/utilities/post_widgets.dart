@@ -166,14 +166,15 @@ class PostCard extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onLike;
   final VoidCallback onComment;
-  final VoidCallback onProfile;
+  final VoidCallback? onProfile;
   final ValueChanged<int> onImageTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final isOwner = post.author.userId == currentUserId;
+    final isOwner =
+        post.author.hasUserProfile && post.author.userId == currentUserId;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,

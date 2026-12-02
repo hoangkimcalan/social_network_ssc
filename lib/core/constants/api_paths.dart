@@ -23,6 +23,14 @@ abstract final class ApiPaths {
   static const String declineFriendRequest = '/friendships/decline';
   static const String sentFriendRequests = '/friendships/requests/sent';
   static const String receivedFriendRequests = '/friendships/requests/received';
+  static const String follows = '/follows';
+  static const String followers = '$follows/followers';
+  static const String following = '$follows/following';
+  static const String blocks = '/blocks';
+  static const String conversations = '/conversations';
+  static const String directConversation = '$conversations/direct';
+  static const String conversationPresence = '$conversations/presence';
+  static const String realtimeUrl = '$baseUrl/ws';
   static const String submissions = '/sessions/my-submissions';
   static const String proposeSession = '/sessions/propose';
   static const String enrolledCourseClasses =
@@ -64,6 +72,11 @@ abstract final class ApiPaths {
   static String cancelFriendRequest(int receiverId) =>
       '/friendships/requests/sent/$receiverId';
   static String unfriend(int friendId) => '/friendships/$friendId';
+  static String followUser(int targetUserId) => '$follows/$targetUserId';
+  static String blockUser(int targetUserId) => '$blocks/$targetUserId';
+  static String conversationMessages(int conversationId) =>
+      '$conversations/$conversationId/messages';
+  static String messageById(int messageId) => '/messages/$messageId';
   static String submissionById(int sessionId) => '$submissions/$sessionId';
   static String answerQuestion(int questionId) =>
       '/questions/$questionId/answer';

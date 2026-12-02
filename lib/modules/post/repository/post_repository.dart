@@ -135,9 +135,11 @@ class PostRepository {
         'post_type': 'SOCIAL_POST',
       },
     );
-    return SocialPost.fromJson(
+    final post = SocialPost.fromJson(
       ApiEnvelope.fromJson(response).requireDataMap(),
     );
+    await _invalidateFeedCaches();
+    return post;
   }
 
   Future<SocialPost> updatePost({
@@ -153,14 +155,17 @@ class PostRepository {
         'visibility': 'PUBLIC',
       },
     );
-    return SocialPost.fromJson(
+    final post = SocialPost.fromJson(
       ApiEnvelope.fromJson(response).requireDataMap(),
     );
+    await _invalidateFeedCaches();
+    return post;
   }
 
   Future<void> deletePost(int postId) async {
     final response = await _apiClient.delete(ApiPaths.postById(postId));
     ApiEnvelope.fromJson(response).requireSuccess();
+    await _invalidateFeedCaches();
   }
 
   Future<PostMedia> uploadPostImage({
@@ -258,10 +263,12 @@ class PostRepository {
     final data = ApiEnvelope.fromJson(response).requireDataMap();
     final myReaction = data['my_reaction']?.toString();
     final total = data['total_count'];
-    return (
+    final result = (
       reacted: myReaction == 'LIKE',
       count: total is num ? total.toInt() : int.tryParse('$total') ?? 0,
     );
+    await _invalidateFeedCaches();
+    return result;
   }
 
   Future<CursorPage<SocialPost>> _getPostPage(
@@ -309,5 +316,12 @@ class PostRepository {
     return pagination is Map && pagination['has_next'] == true;
   }
 
-  String _feedCacheKey(int userId) => 'home_feed_cache_v1_$userId';
+  String _feedCacheKey(int userId) => 'home_feed_cache_v2_$userId';
+
+  Future<void> _invalidateFeedCaches() async {
+    final keys = _preferences
+        .getKeys()
+        .where((key) => key.startsWith('home_feed_cache_'));
+    await Future.wait<bool>(keys.map(_preferences.remove));
+  }
 }

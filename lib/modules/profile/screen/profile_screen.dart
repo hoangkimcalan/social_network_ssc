@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/utilities/input_validators.dart';
+import '../../auth/cubit/auth_cubit.dart';
+import '../../post/cubit/profile_posts_cubit.dart';
+import '../../post/utilities/profile_posts_section.dart';
 import '../cubit/profile_cubit.dart';
 import '../cubit/profile_state.dart';
 import '../utilities/profile_view.dart';
@@ -91,13 +94,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Text('Không có thông tin hồ sơ.'),
                     ),
                   ProfileStatus.success => RefreshIndicator(
-                      onRefresh: context.read<ProfileCubit>().loadCurrentUser,
+                      onRefresh: () => Future.wait<void>(<Future<void>>[
+                        context.read<ProfileCubit>().loadCurrentUser(),
+                        context.read<ProfilePostsCubit>().load(refresh: true),
+                      ]),
                       child: ProfileView(
                         profile: state.profile!,
+                        onFriendsTap: () => context.push(AppRoutes.friendships),
+                        onFollowsTap: () => context.push(AppRoutes.follows),
                         onQuestionsTap:
                             state.profile!.role.toUpperCase() == 'STUDENT'
                                 ? () => context.push(AppRoutes.submissions)
                                 : null,
+                        onLoadMore: context.read<ProfilePostsCubit>().loadMore,
+                        postsSection: ProfilePostsSection(
+                          currentUserId: context
+                                  .watch<AuthCubit>()
+                                  .state
+                                  .session
+                                  ?.userId ??
+                              state.profile!.userId,
+                          isOwnProfile: true,
+                        ),
                         actions: <Widget>[
                           FilledButton.icon(
                             onPressed: () async {

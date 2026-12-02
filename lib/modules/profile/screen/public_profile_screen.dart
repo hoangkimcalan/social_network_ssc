@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_routes.dart';
 import '../../../core/utilities/app_dialog_action_row.dart';
 import '../../../core/utilities/app_snackbar.dart';
 import '../../../core/utilities/app_toast.dart';
+import '../../auth/cubit/auth_cubit.dart';
+import '../../post/cubit/profile_posts_cubit.dart';
+import '../../post/utilities/profile_posts_section.dart';
 import '../cubit/profile_cubit.dart';
 import '../cubit/profile_state.dart';
 import '../model/user_profile.dart';
@@ -30,7 +35,11 @@ class PublicProfileScreen extends StatelessWidget {
           }
           if (state.actionStatus == ProfileActionStatus.success) {
             AppToast.showSuccess(context, message);
+            final shouldClose = state.action == ProfileAction.block;
             context.read<ProfileCubit>().consumeAction();
+            if (shouldClose) {
+              context.pop(true);
+            }
           } else if (state.actionStatus == ProfileActionStatus.failure) {
             AppSnackbar.showError(context, message);
             context.read<ProfileCubit>().consumeAction();
@@ -72,15 +81,48 @@ class PublicProfileScreen extends StatelessWidget {
                 child: Text('Không có thông tin hồ sơ.'),
               ),
             ProfileStatus.success => RefreshIndicator(
-                onRefresh: () =>
-                    context.read<ProfileCubit>().loadUserById(userId),
+                onRefresh: () => Future.wait<void>(<Future<void>>[
+                  context.read<ProfileCubit>().loadUserById(userId),
+                  context.read<ProfilePostsCubit>().load(refresh: true),
+                ]),
                 child: ProfileView(
                   profile: state.profile!,
+                  onFriendsTap: () => AppSnackbar.showInfo(
+                    context,
+                    'Hiện chưa thể xem danh sách bạn bè của người dùng này.',
+                  ),
+                  onFollowsTap: () => AppSnackbar.showInfo(
+                    context,
+                    'Hiện chưa thể xem danh sách theo dõi của người dùng này.',
+                  ),
+                  onLoadMore: context.read<ProfilePostsCubit>().loadMore,
+                  postsSection: ProfilePostsSection(
+                    currentUserId:
+                        context.watch<AuthCubit>().state.session?.userId ?? 0,
+                    isOwnProfile: false,
+                  ),
                   actions: <Widget>[
+                    _MessageButton(
+                      userId: userId,
+                      fullName: state.profile!.fullName,
+                      avatarUrl: state.profile!.avatarUrl,
+                    ),
                     _FriendshipButton(
                       userId: userId,
                       relationship: state.profile!.relationship,
                       requestDirection: state.friendRequestDirection,
+                      isLoading:
+                          state.actionStatus == ProfileActionStatus.loading,
+                    ),
+                    _FollowButton(
+                      userId: userId,
+                      isFollowing:
+                          state.profile!.relationship?.isFollowed == true,
+                      isLoading:
+                          state.actionStatus == ProfileActionStatus.loading,
+                    ),
+                    _BlockButton(
+                      userId: userId,
                       isLoading:
                           state.actionStatus == ProfileActionStatus.loading,
                     ),
@@ -91,6 +133,104 @@ class PublicProfileScreen extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+class _MessageButton extends StatelessWidget {
+  const _MessageButton({
+    required this.userId,
+    required this.fullName,
+    this.avatarUrl,
+  });
+
+  final int userId;
+  final String fullName;
+  final String? avatarUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      onPressed: () => context.push(
+        AppRoutes.directChat(userId),
+        extra: <String, dynamic>{
+          'title': fullName,
+          'avatar_url': avatarUrl,
+        },
+      ),
+      icon: const Icon(Icons.chat_bubble_outline_rounded),
+      label: const Text('Nhắn tin'),
+    );
+  }
+}
+
+class _FollowButton extends StatelessWidget {
+  const _FollowButton({
+    required this.userId,
+    required this.isFollowing,
+    required this.isLoading,
+  });
+
+  final int userId;
+  final bool isFollowing;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isFollowing) {
+      return OutlinedButton.icon(
+        onPressed: isLoading
+            ? null
+            : () => context.read<ProfileCubit>().unfollow(userId),
+        icon: const Icon(Icons.person_remove_outlined),
+        label: const Text('Bỏ theo dõi'),
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed:
+          isLoading ? null : () => context.read<ProfileCubit>().follow(userId),
+      icon: const Icon(Icons.person_add_outlined),
+      label: const Text('Theo dõi'),
+    );
+  }
+}
+
+class _BlockButton extends StatelessWidget {
+  const _BlockButton({required this.userId, required this.isLoading});
+
+  final int userId;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: isLoading ? null : () => _confirmBlock(context),
+      icon: const Icon(Icons.block_outlined),
+      label: const Text('Chặn'),
+    );
+  }
+
+  Future<void> _confirmBlock(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Chặn người dùng?'),
+        content: const Text(
+          'Hai người sẽ không thể xem hồ sơ, nhắn tin hoặc tương tác với '
+          'nhau. Quan hệ bạn bè và theo dõi hai chiều cũng sẽ bị hủy.',
+        ),
+        actions: <Widget>[
+          AppDialogActionRow(
+            cancelLabel: 'Hủy',
+            actionLabel: 'Chặn',
+            onCancel: () => Navigator.pop(dialogContext, false),
+            onAction: () => Navigator.pop(dialogContext, true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await context.read<ProfileCubit>().block(userId);
+    }
   }
 }
 

@@ -14,6 +14,9 @@ enum ProfileAction {
   acceptFriendRequest,
   declineFriendRequest,
   unfriend,
+  follow,
+  unfollow,
+  block,
 }
 
 enum ProfileActionStatus { idle, loading, success, failure }

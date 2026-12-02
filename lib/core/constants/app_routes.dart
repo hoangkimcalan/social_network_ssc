@@ -20,6 +20,10 @@ abstract final class AppRoutes {
   static const String createPost = '/posts/create';
   static const String posts = '/posts';
   static const String imageViewer = '/images';
+  static const String friendships = '/relationships/friends';
+  static const String follows = '/relationships/follows';
+  static const String blockedUsers = '/relationships/blocked';
+  static const String conversations = '/conversations';
 
   static String publicProfile(int userId) => '/profile/$userId';
   static String postDetail(int postId) => '/posts/$postId';
@@ -40,4 +44,8 @@ abstract final class AppRoutes {
       '${subjectTopics(subjectId)}/manage';
   static String practiceSession(int sessionId) => '$practiceCatalog/$sessionId';
   static String examDetail(int examId) => '$exams/$examId';
+  static String conversation(int conversationId) =>
+      '$conversations/$conversationId';
+  static String directChat(int targetUserId) =>
+      '$conversations/direct/$targetUserId';
 }

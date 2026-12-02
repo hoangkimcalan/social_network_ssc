@@ -703,6 +703,7 @@ void main() {
           body: ProfileView(
             profile: profile,
             onQuestionsTap: () => tapped = true,
+            postsSection: const Text('Bài viết trên trang cá nhân'),
           ),
         ),
       ),
@@ -712,6 +713,7 @@ void main() {
     await tester.pump();
 
     expect(tapped, isTrue);
+    expect(find.text('Bài viết trên trang cá nhân'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

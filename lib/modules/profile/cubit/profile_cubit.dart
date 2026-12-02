@@ -8,12 +8,15 @@ import '../model/profile_media_upload.dart';
 import '../model/update_profile_request.dart';
 import '../model/user_profile.dart';
 import '../repository/user_repository.dart';
+import '../../relationship/repository/relationship_repository.dart';
 import 'profile_state.dart';
 
 class ProfileCubit extends Cubit<ProfileState> {
-  ProfileCubit(this._repository) : super(const ProfileState());
+  ProfileCubit(this._repository, this._relationshipRepository)
+      : super(const ProfileState());
 
   final UserRepository _repository;
+  final RelationshipRepository _relationshipRepository;
 
   Future<void> loadCurrentUser() {
     return _load(_repository.getCurrentUser);
@@ -202,6 +205,48 @@ class ProfileCubit extends Cubit<ProfileState> {
       successMessage: 'Đã hủy kết bạn.',
       request: () => _repository.unfriend(userId),
     );
+  }
+
+  Future<void> follow(int userId) {
+    return _runRelationshipAction(
+      userId: userId,
+      action: ProfileAction.follow,
+      successMessage: 'Đã theo dõi người dùng.',
+      request: () => _relationshipRepository.follow(userId),
+    );
+  }
+
+  Future<void> unfollow(int userId) {
+    return _runRelationshipAction(
+      userId: userId,
+      action: ProfileAction.unfollow,
+      successMessage: 'Đã bỏ theo dõi người dùng.',
+      request: () => _relationshipRepository.unfollow(userId),
+    );
+  }
+
+  Future<void> block(int userId) async {
+    emit(
+      state.copyWith(
+        action: ProfileAction.block,
+        actionStatus: ProfileActionStatus.loading,
+        clearMessage: true,
+      ),
+    );
+    try {
+      await _relationshipRepository.block(userId);
+      emit(
+        state.copyWith(
+          action: ProfileAction.block,
+          actionStatus: ProfileActionStatus.success,
+          message: 'Đã chặn người dùng.',
+        ),
+      );
+    } on ApiException catch (error) {
+      _emitActionFailure(ProfileAction.block, error.message);
+    } on Object {
+      _emitActionFailure(ProfileAction.block, 'Không thể chặn người dùng.');
+    }
   }
 
   Future<void> _runRelationshipAction({

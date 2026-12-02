@@ -122,12 +122,14 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       onOpen: () {},
                       onLike: context.read<PostDetailCubit>().toggleLike,
                       onComment: () => _commentFocus.requestFocus(),
-                      onProfile: () => context.push(
-                        state.post!.author.userId == currentUserId
-                            ? AppRoutes.profile
-                            : AppRoutes.publicProfile(
-                                state.post!.author.userId),
-                      ),
+                      onProfile: state.post!.author.hasUserProfile
+                          ? () => context.push(
+                                state.post!.author.userId == currentUserId
+                                    ? AppRoutes.profile
+                                    : AppRoutes.publicProfile(
+                                        state.post!.author.userId),
+                              )
+                          : null,
                       onImageTap: (index) => context
                           .push(AppRoutes.imageViewer, extra: <String, dynamic>{
                         'urls':

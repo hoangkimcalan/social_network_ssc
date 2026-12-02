@@ -30,6 +30,8 @@ class PostAuthor extends Equatable {
   final String? avatarUrl;
   final String? frameUrl;
 
+  bool get hasUserProfile => userId > 0;
+
   factory PostAuthor.fromJson(Map<String, dynamic> json) => PostAuthor(
         userId: _asInt(json['user_id'] ?? json['id']),
         fullName: json['full_name']?.toString() ?? 'Người dùng',
@@ -166,7 +168,10 @@ class SocialPost extends Equatable {
     final merged = <String, dynamic>{
       ...content,
       'post_id': json['target_id'],
-      'content': content['content'] ?? content['description'] ?? '',
+      'content': content['content'] ??
+          content['description'] ??
+          content['title'] ??
+          '',
       'author': json['actor'],
       'created_at': json['created_at'],
     };

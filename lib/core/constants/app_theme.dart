@@ -22,6 +22,14 @@ abstract final class AppTheme {
         centerTitle: false,
         elevation: 0,
       ),
+      tabBarTheme: const TabBarThemeData(
+        labelColor: AppColors.white,
+        unselectedLabelColor: AppColors.whiteMuted,
+        indicatorColor: AppColors.white,
+        dividerColor: Colors.transparent,
+        labelStyle: TextStyle(fontWeight: FontWeight.w700),
+        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w500),
+      ),
       cardTheme: const CardThemeData(
         color: AppColors.surface,
         elevation: 1,

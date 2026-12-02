@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/utilities/app_snackbar.dart';
 import '../../auth/cubit/auth_cubit.dart';
+import '../../chat/utilities/chat_app_bar_action.dart';
 import '../../profile/cubit/profile_cubit.dart';
 import '../../profile/cubit/profile_state.dart';
 import '../cubit/feed_cubit.dart';
@@ -92,6 +93,7 @@ class _FeedScreenState extends State<FeedScreen> {
       appBar: AppBar(
         title: const Text('SQB HUST',
             style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: const <Widget>[ChatAppBarAction()],
       ),
       body: BlocConsumer<FeedCubit, FeedState>(
         listenWhen: (previous, current) =>
@@ -140,8 +142,9 @@ class _FeedScreenState extends State<FeedScreen> {
                           onLike: () =>
                               context.read<FeedCubit>().toggleLike(post.postId),
                           onComment: () => _openPost(post.postId),
-                          onProfile: () =>
-                              _openProfile(post, session?.userId ?? 0),
+                          onProfile: post.author.hasUserProfile
+                              ? () => _openProfile(post, session?.userId ?? 0)
+                              : null,
                           onImageTap: (imageIndex) =>
                               _openImages(post.media, imageIndex),
                           onEdit: () => _edit(post.postId),
@@ -166,6 +169,7 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 
   void _openProfile(SocialPost post, int currentUserId) {
+    if (!post.author.hasUserProfile) return;
     context.push(post.author.userId == currentUserId
         ? AppRoutes.profile
         : AppRoutes.publicProfile(post.author.userId));

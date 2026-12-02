@@ -182,6 +182,16 @@ class MenuScreen extends StatelessWidget {
               children: <Widget>[
                 ListTile(
                   leading: const Icon(
+                    Icons.block_outlined,
+                    color: AppColors.primary,
+                  ),
+                  title: const Text('Tài khoản đã chặn'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(AppRoutes.blockedUsers),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(
                     Icons.password_rounded,
                     color: AppColors.primary,
                   ),

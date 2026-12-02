@@ -7,39 +7,63 @@ class ProfileView extends StatelessWidget {
   const ProfileView({
     required this.profile,
     this.actions = const <Widget>[],
+    this.onFriendsTap,
+    this.onFollowsTap,
     this.onQuestionsTap,
+    this.postsSection,
+    this.onLoadMore,
     super.key,
   });
 
   final UserProfile profile;
   final List<Widget> actions;
+  final VoidCallback? onFriendsTap;
+  final VoidCallback? onFollowsTap;
   final VoidCallback? onQuestionsTap;
+  final Widget? postsSection;
+  final VoidCallback? onLoadMore;
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: <Widget>[
-        _ProfileHeader(profile: profile),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (actions.isNotEmpty) ...<Widget>[
-                Wrap(spacing: 8, runSpacing: 8, children: actions),
-                const SizedBox(height: 20),
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.depth == 0 && notification.metrics.extentAfter < 500) {
+          onLoadMore?.call();
+        }
+        return false;
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: <Widget>[
+          _ProfileHeader(profile: profile),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              20,
+              16,
+              postsSection == null ? 32 : 18,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (actions.isNotEmpty) ...<Widget>[
+                  Wrap(spacing: 8, runSpacing: 8, children: actions),
+                  const SizedBox(height: 20),
+                ],
+                _StatsCard(
+                  profile: profile,
+                  onFriendsTap: onFriendsTap,
+                  onFollowsTap: onFollowsTap,
+                  onQuestionsTap: onQuestionsTap,
+                ),
+                const SizedBox(height: 16),
+                _InfoCard(profile: profile),
               ],
-              _StatsCard(
-                profile: profile,
-                onQuestionsTap: onQuestionsTap,
-              ),
-              const SizedBox(height: 16),
-              _InfoCard(profile: profile),
-            ],
+            ),
           ),
-        ),
-      ],
+          if (postsSection != null) postsSection!,
+        ],
+      ),
     );
   }
 }
@@ -148,9 +172,16 @@ class _NetworkImageOrPlaceholder extends StatelessWidget {
 }
 
 class _StatsCard extends StatelessWidget {
-  const _StatsCard({required this.profile, this.onQuestionsTap});
+  const _StatsCard({
+    required this.profile,
+    this.onFriendsTap,
+    this.onFollowsTap,
+    this.onQuestionsTap,
+  });
 
   final UserProfile profile;
+  final VoidCallback? onFriendsTap;
+  final VoidCallback? onFollowsTap;
   final VoidCallback? onQuestionsTap;
 
   @override
@@ -160,8 +191,16 @@ class _StatsCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
         child: Row(
           children: <Widget>[
-            _Stat(label: 'Bạn bè', value: profile.friendsCount),
-            _Stat(label: 'Theo dõi', value: profile.followersCount),
+            _Stat(
+              label: 'Bạn bè',
+              value: profile.friendsCount,
+              onTap: onFriendsTap,
+            ),
+            _Stat(
+              label: 'Theo dõi',
+              value: profile.followersCount,
+              onTap: onFollowsTap,
+            ),
             _Stat(
               label: 'Câu hỏi',
               value: profile.totalProposedQuestions,
