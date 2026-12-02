@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/error_response.dart';
+import '../../academic_management/model/academic_models.dart';
 import '../../academic_management/repository/academic_repository.dart';
 import '../../question_submission/model/submission_models.dart';
 import '../../question_submission/repository/submission_repository.dart';
@@ -32,11 +33,17 @@ class GamificationCubit extends Cubit<GamificationState> {
       clearLeaderboardAfter: true,
     ));
     try {
-      final checkIn = await _repository.getCheckInStatus();
-      final predictions = await _repository.getMyPredictions();
+      final normalizedRole = role.toUpperCase();
+      final isStudent = normalizedRole == 'STUDENT';
+      final isAdmin = normalizedRole == 'ADMIN';
+      final checkIn = isStudent ? await _repository.getCheckInStatus() : null;
+      final predictions = isStudent
+          ? await _repository.getMyPredictions()
+          : const PredictionPage(items: <GamePrediction>[], hasNext: false);
       final leaderboard = await _repository.getLeaderboard();
-      final subjects = await _academicRepository.getSubjects();
-      final isStudent = role.toUpperCase() == 'STUDENT';
+      final subjects = isStudent || isAdmin
+          ? await _academicRepository.getSubjects()
+          : const <SubjectCatalogItem>[];
       final classes = isStudent
           ? await _repository.getGame1Classes()
           : const <PredictionCourseClass>[];
@@ -78,6 +85,7 @@ class GamificationCubit extends Cubit<GamificationState> {
   }
 
   Future<void> checkIn() async {
+    if (role.toUpperCase() != 'STUDENT') return;
     if (state.checkInStatus?.hasCheckedInToday == true) return;
     await _runAction(GamificationAction.checkIn, () async {
       final result = await _repository.checkIn();

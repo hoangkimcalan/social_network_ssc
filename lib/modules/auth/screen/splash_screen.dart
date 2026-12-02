@@ -2,21 +2,28 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/asset_paths.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       backgroundColor: AppColors.white,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.school_rounded, size: 72, color: AppColors.primary),
-            SizedBox(height: 16),
-            Text(
+            Image.asset(
+              AssetPaths.hustLogo,
+              width: 160,
+              height: 236,
+              fit: BoxFit.contain,
+              semanticLabel: 'Logo Đại học Bách khoa Hà Nội',
+            ),
+            const SizedBox(height: 16),
+            const Text(
               AppConstants.appName,
               style: TextStyle(
                 color: AppColors.primary,
@@ -24,8 +31,8 @@ class SplashScreen extends StatelessWidget {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            SizedBox(height: 24),
-            CircularProgressIndicator(color: AppColors.primary),
+            const SizedBox(height: 24),
+            const CircularProgressIndicator(color: AppColors.primary),
           ],
         ),
       ),

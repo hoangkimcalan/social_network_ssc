@@ -6,6 +6,7 @@ class AppDialogActionRow extends StatelessWidget {
     required this.actionLabel,
     required this.onCancel,
     required this.onAction,
+    this.actionEnabled = true,
     super.key,
   });
 
@@ -13,6 +14,7 @@ class AppDialogActionRow extends StatelessWidget {
   final String actionLabel;
   final VoidCallback onCancel;
   final VoidCallback onAction;
+  final bool actionEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +25,7 @@ class AppDialogActionRow extends StatelessWidget {
           Expanded(
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
+                minimumSize: const Size(0, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
               ),
               onPressed: onCancel,
@@ -34,10 +36,10 @@ class AppDialogActionRow extends StatelessWidget {
           Expanded(
             child: FilledButton(
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
+                minimumSize: const Size(0, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
               ),
-              onPressed: onAction,
+              onPressed: actionEnabled ? onAction : null,
               child: Text(actionLabel, textAlign: TextAlign.center),
             ),
           ),

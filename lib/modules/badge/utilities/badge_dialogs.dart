@@ -275,11 +275,13 @@ class BadgeAccountsDialog extends StatefulWidget {
   const BadgeAccountsDialog({
     required this.badge,
     required this.holders,
+    this.readOnly = false,
     super.key,
   });
 
   final BadgeDefinition badge;
   final bool holders;
+  final bool readOnly;
 
   @override
   State<BadgeAccountsDialog> createState() => _BadgeAccountsDialogState();
@@ -310,7 +312,13 @@ class _BadgeAccountsDialogState extends State<BadgeAccountsDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.holders ? 'Thu hồi huy hiệu' : 'Cấp huy hiệu'),
+        title: Text(
+          widget.readOnly
+              ? 'Người đã đạt huy hiệu'
+              : widget.holders
+                  ? 'Thu hồi huy hiệu'
+                  : 'Cấp huy hiệu',
+        ),
         content: SizedBox(
           width: double.maxFinite,
           child: Column(
@@ -356,6 +364,15 @@ class _BadgeAccountsDialogState extends State<BadgeAccountsDialog> {
                       itemCount: state.accounts.length,
                       itemBuilder: (context, index) {
                         final account = state.accounts[index];
+                        if (widget.readOnly) {
+                          return ListTile(
+                            leading: const CircleAvatar(
+                              child: Icon(Icons.person_outline_rounded),
+                            ),
+                            title: Text(account.fullName),
+                            subtitle: Text(account.email),
+                          );
+                        }
                         return CheckboxListTile(
                           value: _selected.contains(account.userId),
                           title: Text(account.fullName),
@@ -371,7 +388,7 @@ class _BadgeAccountsDialogState extends State<BadgeAccountsDialog> {
                   },
                 ),
               ),
-              if (!widget.holders) ...<Widget>[
+              if (!widget.readOnly && !widget.holders) ...<Widget>[
                 const SizedBox(height: 8),
                 TextField(
                   controller: _reason,
@@ -383,12 +400,18 @@ class _BadgeAccountsDialogState extends State<BadgeAccountsDialog> {
           ),
         ),
         actions: <Widget>[
-          AppDialogActionRow(
-            cancelLabel: 'Hủy',
-            actionLabel: widget.holders ? 'Thu hồi' : 'Cấp huy hiệu',
-            onCancel: () => Navigator.of(context).pop(),
-            onAction: _submit,
-          ),
+          if (widget.readOnly)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Đóng'),
+            )
+          else
+            AppDialogActionRow(
+              cancelLabel: 'Hủy',
+              actionLabel: widget.holders ? 'Thu hồi' : 'Cấp huy hiệu',
+              onCancel: () => Navigator.of(context).pop(),
+              onAction: _submit,
+            ),
         ],
       );
 

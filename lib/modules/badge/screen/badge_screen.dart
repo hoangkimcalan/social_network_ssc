@@ -36,6 +36,12 @@ class BadgeScreen extends StatelessWidget {
           appBar: AppBar(
             title: Text(isAdmin ? 'Quản lý huy hiệu' : 'Huy hiệu & Danh hiệu'),
             bottom: const TabBar(
+              labelColor: AppColors.white,
+              unselectedLabelColor: AppColors.whiteMuted,
+              indicatorColor: AppColors.white,
+              dividerColor: Colors.transparent,
+              labelStyle: TextStyle(fontWeight: FontWeight.w700),
+              unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w500),
               tabs: <Widget>[
                 Tab(text: 'Danh mục'),
                 Tab(text: 'Của tôi'),
@@ -91,6 +97,14 @@ class BadgeScreen extends StatelessWidget {
                   itemBuilder: (context, index) => _BadgeCard(
                     badge: state.catalog[index],
                     isAdmin: isAdmin,
+                    onTap: isAdmin
+                        ? () => _accounts(
+                              context,
+                              state.catalog[index],
+                              holders: true,
+                              readOnly: true,
+                            )
+                        : null,
                     onAction: (action) => _handleAction(
                       context,
                       state,
@@ -165,13 +179,18 @@ class BadgeScreen extends StatelessWidget {
     BuildContext context,
     BadgeDefinition badge, {
     required bool holders,
+    bool readOnly = false,
   }) async {
     final cubit = context.read<BadgeCubit>();
     await showDialog<void>(
       context: context,
       builder: (_) => BlocProvider<BadgeCubit>.value(
         value: cubit,
-        child: BadgeAccountsDialog(badge: badge, holders: holders),
+        child: BadgeAccountsDialog(
+          badge: badge,
+          holders: holders,
+          readOnly: readOnly,
+        ),
       ),
     );
   }
@@ -211,67 +230,98 @@ class _BadgeCard extends StatelessWidget {
     required this.badge,
     required this.isAdmin,
     required this.onAction,
+    this.onTap,
   });
   final BadgeDefinition badge;
   final bool isAdmin;
   final ValueChanged<String> onAction;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Card(
         margin: const EdgeInsets.only(bottom: 10),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              _BadgeIcon(url: badge.iconUrl, tier: badge.tier, size: 52),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(children: <Widget>[
-                      Expanded(
-                        child: Text(badge.name,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _BadgeIcon(url: badge.iconUrl, tier: badge.tier, size: 52),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            badge.name,
                             style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w800)),
-                      ),
-                      _TierChip(tier: badge.tier),
-                    ]),
-                    const SizedBox(height: 5),
-                    Text(badge.description,
+                              color: AppColors.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        _TierChip(tier: badge.tier),
+                      ]),
+                      const SizedBox(height: 5),
+                      Text(
+                        badge.description,
                         style: const TextStyle(
-                            color: AppColors.textSecondary, height: 1.35)),
-                    const SizedBox(height: 9),
-                    Row(children: <Widget>[
-                      const Icon(Icons.people_outline_rounded,
-                          size: 16, color: AppColors.textSecondary),
-                      const SizedBox(width: 5),
-                      Text('${badge.totalEarnedUsers} người đã đạt'),
-                      if (!badge.active) ...<Widget>[
-                        const SizedBox(width: 10),
-                        const Text('Đã vô hiệu hóa',
-                            style: TextStyle(color: AppColors.error)),
-                      ],
-                    ]),
-                  ],
+                          color: AppColors.textPrimary,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 9),
+                      Row(children: <Widget>[
+                        const Icon(
+                          Icons.people_outline_rounded,
+                          size: 16,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            '${badge.totalEarnedUsers} người đã đạt',
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (!badge.active) ...<Widget>[
+                          const SizedBox(width: 10),
+                          const Flexible(
+                            child: Text(
+                              'Đã vô hiệu hóa',
+                              style: TextStyle(color: AppColors.error),
+                            ),
+                          ),
+                        ],
+                      ]),
+                    ],
+                  ),
                 ),
-              ),
-              if (isAdmin)
-                PopupMenuButton<String>(
-                  onSelected: onAction,
-                  itemBuilder: (_) => const <PopupMenuEntry<String>>[
-                    PopupMenuItem(value: 'edit', child: Text('Chỉnh sửa')),
-                    PopupMenuItem(value: 'grant', child: Text('Cấp huy hiệu')),
-                    PopupMenuItem(value: 'revoke', child: Text('Thu hồi')),
-                    PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: 'deactivate',
-                      child: Text('Vô hiệu hóa'),
-                    ),
-                  ],
-                ),
-            ],
+                if (isAdmin)
+                  PopupMenuButton<String>(
+                    onSelected: onAction,
+                    itemBuilder: (_) => const <PopupMenuEntry<String>>[
+                      PopupMenuItem(value: 'edit', child: Text('Chỉnh sửa')),
+                      PopupMenuItem(
+                          value: 'grant', child: Text('Cấp huy hiệu')),
+                      PopupMenuItem(value: 'revoke', child: Text('Thu hồi')),
+                      PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: 'deactivate',
+                        child: Text('Vô hiệu hóa'),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
       );

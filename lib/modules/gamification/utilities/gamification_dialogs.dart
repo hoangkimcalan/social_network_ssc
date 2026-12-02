@@ -36,34 +36,37 @@ class _Game1DialogState extends State<Game1Dialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Đoán số người tham gia'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            DropdownButtonFormField<int>(
-              value: _classId,
-              decoration: const InputDecoration(labelText: 'Lớp học phần'),
-              items: widget.classes
-                  .where((item) => !item.alreadyPredicted)
-                  .map((item) => DropdownMenuItem<int>(
-                        value: item.id,
-                        child: Text(
-                          '${item.classCode} · ${item.subjectName}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ))
-                  .toList(),
-              onChanged: (value) => setState(() => _classId = value),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _count,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Số sinh viên dự đoán',
-                helperText: 'Dự đoán số người sẽ nộp câu hỏi ngày mai',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              DropdownButtonFormField<int>(
+                value: _classId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Lớp học phần'),
+                items: widget.classes
+                    .where((item) => !item.alreadyPredicted)
+                    .map((item) => DropdownMenuItem<int>(
+                          value: item.id,
+                          child: Text(
+                            '${item.classCode} · ${item.subjectName}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ))
+                    .toList(),
+                onChanged: (value) => setState(() => _classId = value),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _count,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Số sinh viên dự đoán',
+                  helperText: 'Dự đoán số người sẽ nộp câu hỏi ngày mai',
+                ),
+              ),
+            ],
+          ),
         ),
         actions: <Widget>[
           AppDialogActionRow(
@@ -180,32 +183,36 @@ class _Game4DialogState extends State<Game4Dialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Đoán quy mô ngân hàng đề'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            DropdownButtonFormField<int>(
-              value: _subjectId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Môn học'),
-              items: widget.subjects
-                  .map((item) => DropdownMenuItem<int>(
-                        value: item.id,
-                        child: Text('${item.code} · ${item.name}',
-                            overflow: TextOverflow.ellipsis),
-                      ))
-                  .toList(),
-              onChanged: (value) => setState(() => _subjectId = value),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _size,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Số câu hỏi dự đoán',
-                helperText: 'Mỗi người chỉ được đoán một lần',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              DropdownButtonFormField<int>(
+                value: _subjectId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Môn học'),
+                items: widget.subjects
+                    .map((item) => DropdownMenuItem<int>(
+                          value: item.id,
+                          child: Text(
+                            '${item.code} · ${item.name}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ))
+                    .toList(),
+                onChanged: (value) => setState(() => _subjectId = value),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _size,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Số câu hỏi dự đoán',
+                  helperText: 'Mỗi người chỉ được đoán một lần',
+                ),
+              ),
+            ],
+          ),
         ),
         actions: <Widget>[
           AppDialogActionRow(

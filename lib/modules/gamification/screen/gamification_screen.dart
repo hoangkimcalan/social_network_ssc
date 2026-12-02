@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utilities/app_dialog_action_row.dart';
 import '../../../core/utilities/app_toast.dart';
 import '../../../core/utilities/date_time_formatter.dart';
 import '../../auth/cubit/auth_cubit.dart';
@@ -60,12 +61,12 @@ class GamificationScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[
-          _CheckInCard(
-            status: state.checkInStatus,
-            busy: busy && state.action == GamificationAction.checkIn,
-            onCheckIn: context.read<GamificationCubit>().checkIn,
-          ),
           if (role == 'STUDENT') ...<Widget>[
+            _CheckInCard(
+              status: state.checkInStatus,
+              busy: busy && state.action == GamificationAction.checkIn,
+              onCheckIn: context.read<GamificationCubit>().checkIn,
+            ),
             const _SectionTitle(
               title: 'Trò chơi dự đoán',
               subtitle: 'Mỗi dự đoán chỉ gửi theo luật của từng trò chơi',
@@ -161,21 +162,23 @@ class GamificationScreen extends StatelessWidget {
                   : context.read<GamificationCubit>().loadMoreLeaderboard,
               child: const Text('Xem thêm thứ hạng'),
             ),
-          const _SectionTitle(
-            title: 'Lịch sử dự đoán',
-            subtitle: 'Kết quả các lượt dự đoán của bạn',
-          ),
-          if (state.predictions.isEmpty)
-            const _EmptyCard(text: 'Bạn chưa tham gia dự đoán nào.')
-          else
-            ...state.predictions.map(_PredictionTile.new),
-          if (state.predictionsHasNext)
-            TextButton(
-              onPressed: busy
-                  ? null
-                  : context.read<GamificationCubit>().loadMorePredictions,
-              child: const Text('Tải thêm lịch sử'),
+          if (role == 'STUDENT') ...<Widget>[
+            const _SectionTitle(
+              title: 'Lịch sử dự đoán',
+              subtitle: 'Kết quả các lượt dự đoán của bạn',
             ),
+            if (state.predictions.isEmpty)
+              const _EmptyCard(text: 'Bạn chưa tham gia dự đoán nào.')
+            else
+              ...state.predictions.map(_PredictionTile.new),
+            if (state.predictionsHasNext)
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : context.read<GamificationCubit>().loadMorePredictions,
+                child: const Text('Tải thêm lịch sử'),
+              ),
+          ],
           const SizedBox(height: 24),
         ],
       ),
@@ -270,13 +273,11 @@ class GamificationScreen extends StatelessWidget {
           'Chỉ tiếp tục khi dữ liệu đã được đối soát.',
         ),
         actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Chốt học kỳ'),
+          AppDialogActionRow(
+            cancelLabel: 'Hủy',
+            actionLabel: 'Chốt học kỳ',
+            onCancel: () => Navigator.of(dialogContext).pop(false),
+            onAction: () => Navigator.of(dialogContext).pop(true),
           ),
         ],
       ),
@@ -339,17 +340,14 @@ class GamificationScreen extends StatelessWidget {
             ],
           ),
           actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Hủy'),
-            ),
-            FilledButton(
-              onPressed: type == 'SUBJECT' && subjectId == null
-                  ? null
-                  : () => Navigator.of(dialogContext).pop(
-                        (type: type, subjectId: subjectId),
-                      ),
-              child: const Text('Tái tạo'),
+            AppDialogActionRow(
+              cancelLabel: 'Hủy',
+              actionLabel: 'Tái tạo',
+              actionEnabled: type != 'SUBJECT' || subjectId != null,
+              onCancel: () => Navigator.of(dialogContext).pop(),
+              onAction: () => Navigator.of(dialogContext).pop(
+                (type: type, subjectId: subjectId),
+              ),
             ),
           ],
         ),
@@ -411,6 +409,10 @@ class _CheckInCard extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.white,
               foregroundColor: AppColors.primary,
+              disabledBackgroundColor: AppColors.whiteMuted,
+              disabledForegroundColor: AppColors.primaryDark,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
             ),
             onPressed: checked || busy ? null : onCheckIn,
             child: busy
