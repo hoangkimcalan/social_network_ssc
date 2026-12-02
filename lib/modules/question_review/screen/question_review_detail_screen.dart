@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/utilities/app_dialog_action_row.dart';
 import '../../../core/utilities/app_snackbar.dart';
+import '../../../core/utilities/question_status_badge.dart';
 import '../cubit/question_review_cubit.dart';
 import '../cubit/question_review_state.dart';
 import '../model/question_review_models.dart';
@@ -360,14 +361,7 @@ class _ReviewQuestionCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                Text(
-                  question.status,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                QuestionStatusBadge(status: question.status),
               ],
             ),
             const SizedBox(height: 8),

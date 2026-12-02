@@ -6,6 +6,7 @@ import 'package:socialnetwork/core/constants/api_response_codes.dart';
 import 'package:socialnetwork/core/constants/app_routes.dart';
 import 'package:socialnetwork/core/utilities/input_validators.dart';
 import 'package:socialnetwork/core/utilities/app_dialog_action_row.dart';
+import 'package:socialnetwork/core/utilities/question_status_badge.dart';
 import 'package:socialnetwork/modules/academic_management/model/academic_models.dart';
 import 'package:socialnetwork/modules/home/cubit/home_cubit.dart';
 import 'package:socialnetwork/modules/home/cubit/home_state.dart';
@@ -531,6 +532,29 @@ void main() {
     final cancelWidth = tester.getSize(find.byType(OutlinedButton)).width;
     final actionWidth = tester.getSize(find.byType(FilledButton)).width;
     expect(cancelWidth, actionWidth);
+  });
+
+  testWidgets('question statuses use Vietnamese labels and icons',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: <Widget>[
+              QuestionStatusBadge(status: 'APPROVED'),
+              QuestionStatusBadge(status: 'REJECTED'),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Đã duyệt'), findsOneWidget);
+    expect(find.text('Đã từ chối'), findsOneWidget);
+    expect(find.text('APPROVED'), findsNothing);
+    expect(find.text('REJECTED'), findsNothing);
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.cancel_rounded), findsOneWidget);
   });
 
   testWidgets('reject action closes only the dialog route', (tester) async {
