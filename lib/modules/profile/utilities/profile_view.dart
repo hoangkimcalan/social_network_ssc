@@ -6,7 +6,7 @@ import '../model/user_profile.dart';
 class ProfileView extends StatelessWidget {
   const ProfileView({
     required this.profile,
-    this.actions = const <Widget>[],
+    this.actionSection,
     this.onFriendsTap,
     this.onFollowsTap,
     this.onQuestionsTap,
@@ -16,7 +16,7 @@ class ProfileView extends StatelessWidget {
   });
 
   final UserProfile profile;
-  final List<Widget> actions;
+  final Widget? actionSection;
   final VoidCallback? onFriendsTap;
   final VoidCallback? onFollowsTap;
   final VoidCallback? onQuestionsTap;
@@ -46,8 +46,8 @@ class ProfileView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                if (actions.isNotEmpty) ...<Widget>[
-                  Wrap(spacing: 8, runSpacing: 8, children: actions),
+                if (actionSection != null) ...<Widget>[
+                  actionSection!,
                   const SizedBox(height: 20),
                 ],
                 _StatsCard(

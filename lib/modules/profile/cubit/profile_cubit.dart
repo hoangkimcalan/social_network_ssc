@@ -239,6 +239,9 @@ class ProfileCubit extends Cubit<ProfileState> {
         state.copyWith(
           action: ProfileAction.block,
           actionStatus: ProfileActionStatus.success,
+          friendRequestDirection: FriendRequestDirection.none,
+          isBlocked: true,
+          clearProfile: true,
           message: 'Đã chặn người dùng.',
         ),
       );

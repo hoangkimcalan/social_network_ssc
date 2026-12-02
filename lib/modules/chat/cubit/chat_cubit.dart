@@ -97,6 +97,7 @@ class ChatCubit extends Cubit<ChatState> {
         );
       }
       final messages = _sortMessages(page.messages);
+      final peerActive = await _loadPresence(conversationId);
       emit(state.copyWith(
         status: ChatStatus.success,
         messages: messages,
@@ -104,6 +105,7 @@ class ChatCubit extends Cubit<ChatState> {
         nextAfter: page.nextAfter ??
             (messages.isEmpty ? null : messages.last.messageId),
         peerLastReadMessageId: page.lastReadMessageId,
+        peerActive: peerActive,
         clearMessage: true,
       ));
       unawaited(_repository.connectRealtime());
@@ -115,6 +117,15 @@ class ChatCubit extends Cubit<ChatState> {
         status: ChatStatus.failure,
         message: 'Không thể tải lịch sử tin nhắn.',
       ));
+    }
+  }
+
+  Future<bool?> _loadPresence(int conversationId) async {
+    try {
+      final values = await _repository.getPresence(<int>[conversationId]);
+      return values.isEmpty ? null : values.first.active;
+    } on Object {
+      return null;
     }
   }
 

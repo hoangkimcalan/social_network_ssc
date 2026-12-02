@@ -116,8 +116,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               state.profile!.userId,
                           isOwnProfile: true,
                         ),
-                        actions: <Widget>[
-                          FilledButton.icon(
+                        actionSection: SizedBox(
+                          height: 48,
+                          child: FilledButton.tonalIcon(
                             onPressed: () async {
                               await context.push(AppRoutes.editProfile);
                               if (context.mounted) {
@@ -126,10 +127,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     .loadCurrentUser();
                               }
                             },
-                            icon: const Icon(Icons.edit_outlined),
+                            icon: const Icon(Icons.edit_rounded, size: 20),
                             label: const Text('Chỉnh sửa hồ sơ'),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                 };

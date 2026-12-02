@@ -30,6 +30,7 @@ class ProfileState extends Equatable {
     this.actionStatus = ProfileActionStatus.idle,
     this.friendRequestDirection = FriendRequestDirection.none,
     this.uploadedMediaUrl,
+    this.isBlocked = false,
   });
 
   final ProfileStatus status;
@@ -39,6 +40,7 @@ class ProfileState extends Equatable {
   final ProfileActionStatus actionStatus;
   final FriendRequestDirection friendRequestDirection;
   final String? uploadedMediaUrl;
+  final bool isBlocked;
 
   ProfileState copyWith({
     ProfileStatus? status,
@@ -48,12 +50,14 @@ class ProfileState extends Equatable {
     ProfileActionStatus? actionStatus,
     FriendRequestDirection? friendRequestDirection,
     String? uploadedMediaUrl,
+    bool? isBlocked,
     bool clearMessage = false,
+    bool clearProfile = false,
     bool clearUploadedMediaUrl = false,
   }) {
     return ProfileState(
       status: status ?? this.status,
-      profile: profile ?? this.profile,
+      profile: clearProfile ? null : profile ?? this.profile,
       message: clearMessage ? null : message ?? this.message,
       action: action ?? this.action,
       actionStatus: actionStatus ?? this.actionStatus,
@@ -62,6 +66,7 @@ class ProfileState extends Equatable {
       uploadedMediaUrl: clearUploadedMediaUrl
           ? null
           : uploadedMediaUrl ?? this.uploadedMediaUrl,
+      isBlocked: isBlocked ?? this.isBlocked,
     );
   }
 
@@ -74,5 +79,6 @@ class ProfileState extends Equatable {
         actionStatus,
         friendRequestDirection,
         uploadedMediaUrl,
+        isBlocked,
       ];
 }

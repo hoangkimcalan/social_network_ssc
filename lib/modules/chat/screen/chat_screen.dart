@@ -67,8 +67,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ChatAvatar(
                   imageUrl: state.avatarUrl,
                   radius: 18,
-                  active:
-                      state.connectionStatus == ChatConnectionStatus.connected,
+                  active: state.peerActive == true,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -85,9 +84,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       ),
                       Text(
-                        state.peerTyping
-                            ? 'Đang nhập...'
-                            : _connectionLabel(state.connectionStatus),
+                        state.peerTyping ? 'Đang nhập...' : _statusLabel(state),
                         style: const TextStyle(
                           color: AppColors.whiteMuted,
                           fontSize: 11,
@@ -225,11 +222,18 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  String _connectionLabel(ChatConnectionStatus status) => switch (status) {
-        ChatConnectionStatus.connected => 'Đang hoạt động',
-        ChatConnectionStatus.connecting => 'Đang kết nối...',
-        ChatConnectionStatus.disconnected => 'Mất kết nối',
-      };
+  String _statusLabel(ChatState state) {
+    if (state.peerActive == true) return 'Đang hoạt động';
+    if (state.peerActive == false &&
+        state.connectionStatus == ChatConnectionStatus.connected) {
+      return 'Không hoạt động';
+    }
+    return switch (state.connectionStatus) {
+      ChatConnectionStatus.connected => 'Đã kết nối',
+      ChatConnectionStatus.connecting => 'Đang kết nối...',
+      ChatConnectionStatus.disconnected => 'Mất kết nối',
+    };
+  }
 }
 
 class _MessageBubble extends StatelessWidget {

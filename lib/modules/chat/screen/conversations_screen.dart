@@ -197,7 +197,7 @@ class _ConversationTile extends StatelessWidget {
               alignment: Alignment.center,
               decoration: const BoxDecoration(
                 color: AppColors.primary,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.all(Radius.circular(12)),
               ),
               child: Text(
                 conversation.unreadCount > 99

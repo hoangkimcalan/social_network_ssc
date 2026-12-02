@@ -14,6 +14,7 @@ class ChatState extends Equatable {
     this.isLoadingMore = false,
     this.isSending = false,
     this.peerTyping = false,
+    this.peerActive,
     this.conversationId,
     this.avatarUrl,
     this.nextAfter,
@@ -32,6 +33,7 @@ class ChatState extends Equatable {
   final bool isLoadingMore;
   final bool isSending;
   final bool peerTyping;
+  final bool? peerActive;
   final int? peerLastReadMessageId;
   final String? message;
 
@@ -47,11 +49,13 @@ class ChatState extends Equatable {
     bool? isLoadingMore,
     bool? isSending,
     bool? peerTyping,
+    bool? peerActive,
     int? peerLastReadMessageId,
     String? message,
     bool clearAvatar = false,
     bool clearNextAfter = false,
     bool clearMessage = false,
+    bool clearPeerActive = false,
   }) {
     return ChatState(
       status: status ?? this.status,
@@ -65,6 +69,7 @@ class ChatState extends Equatable {
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       isSending: isSending ?? this.isSending,
       peerTyping: peerTyping ?? this.peerTyping,
+      peerActive: clearPeerActive ? null : peerActive ?? this.peerActive,
       peerLastReadMessageId:
           peerLastReadMessageId ?? this.peerLastReadMessageId,
       message: clearMessage ? null : message ?? this.message,
@@ -84,6 +89,7 @@ class ChatState extends Equatable {
         isLoadingMore,
         isSending,
         peerTyping,
+        peerActive,
         peerLastReadMessageId,
         message,
       ];
