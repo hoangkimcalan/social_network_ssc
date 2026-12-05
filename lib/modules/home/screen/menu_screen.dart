@@ -9,8 +9,6 @@ import '../../auth/cubit/auth_state.dart';
 import '../../profile/cubit/profile_cubit.dart';
 import '../../profile/cubit/profile_state.dart';
 import '../../post/utilities/post_widgets.dart';
-import '../cubit/home_cubit.dart';
-import '../cubit/home_state.dart';
 
 class MenuScreen extends StatelessWidget {
   const MenuScreen({super.key});
@@ -19,28 +17,6 @@ class MenuScreen extends StatelessWidget {
     _MenuShortcut(
       label: 'Ngân hàng đề',
       icon: Icons.account_balance_outlined,
-    ),
-    _MenuShortcut(
-      label: 'Bài viết',
-      icon: Icons.article_outlined,
-      subtitle: 'Bảng tin',
-      tab: HomeTab.home,
-    ),
-    _MenuShortcut(
-      label: 'Bạn bè',
-      icon: Icons.people_outline_rounded,
-      subtitle: 'Danh sách và lời mời',
-      tab: HomeTab.friends,
-    ),
-    _MenuShortcut(
-      label: 'Tin nhắn',
-      icon: Icons.chat_bubble_outline_rounded,
-    ),
-    _MenuShortcut(
-      label: 'Thông báo',
-      icon: Icons.notifications_outlined,
-      subtitle: 'Thông báo của bạn',
-      tab: HomeTab.notifications,
     ),
   ];
 
@@ -240,14 +216,12 @@ class _MenuShortcut {
     required this.icon,
     this.subtitle = 'Sắp ra mắt',
     this.route,
-    this.tab,
   });
 
   final String label;
   final IconData icon;
   final String subtitle;
   final String? route;
-  final HomeTab? tab;
 }
 
 class _ShortcutCard extends StatelessWidget {
@@ -260,11 +234,8 @@ class _ShortcutCard extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: shortcut.route != null
-            ? () => context.push(shortcut.route!)
-            : shortcut.tab != null
-                ? () => context.read<HomeCubit>().selectTab(shortcut.tab!)
-                : null,
+        onTap:
+            shortcut.route != null ? () => context.push(shortcut.route!) : null,
         child: Padding(
           padding: const EdgeInsets.all(11),
           child: Column(

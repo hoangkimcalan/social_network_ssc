@@ -9,6 +9,7 @@ import '../../auth/cubit/auth_cubit.dart';
 import '../../chat/utilities/chat_app_bar_action.dart';
 import '../../profile/cubit/profile_cubit.dart';
 import '../../profile/cubit/profile_state.dart';
+import '../../profile/utilities/user_search_app_bar_action.dart';
 import '../cubit/feed_cubit.dart';
 import '../cubit/feed_state.dart';
 import '../model/post_models.dart';
@@ -93,7 +94,10 @@ class _FeedScreenState extends State<FeedScreen> {
       appBar: AppBar(
         title: const Text('SQB HUST',
             style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: const <Widget>[ChatAppBarAction()],
+        actions: const <Widget>[
+          UserSearchAppBarAction(),
+          ChatAppBarAction(),
+        ],
       ),
       body: BlocConsumer<FeedCubit, FeedState>(
         listenWhen: (previous, current) =>

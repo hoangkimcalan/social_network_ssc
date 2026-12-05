@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utilities/date_time_formatter.dart';
+import '../../../core/utilities/network_image_url.dart';
 import '../model/post_models.dart';
 
 class UserAvatar extends StatelessWidget {
@@ -18,11 +19,12 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final validImageUrl = isValidNetworkImageUrl(url);
     final avatar = CircleAvatar(
       radius: radius,
       backgroundColor: AppColors.primaryLight,
-      foregroundImage: url?.isNotEmpty == true ? NetworkImage(url!) : null,
-      child: url?.isNotEmpty == true
+      foregroundImage: validImageUrl ? NetworkImage(url!) : null,
+      child: validImageUrl
           ? null
           : Icon(Icons.person_rounded, color: AppColors.primary, size: radius),
     );

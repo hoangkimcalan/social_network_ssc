@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utilities/network_image_url.dart';
 
 class ChatAvatar extends StatelessWidget {
   const ChatAvatar({
@@ -16,6 +17,7 @@ class ChatAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final validImageUrl = isValidNetworkImageUrl(imageUrl);
     return SizedBox.square(
       dimension: radius * 2,
       child: Stack(
@@ -24,9 +26,8 @@ class ChatAvatar extends StatelessWidget {
           CircleAvatar(
             radius: radius,
             backgroundColor: AppColors.primaryLight,
-            foregroundImage:
-                imageUrl?.isNotEmpty == true ? NetworkImage(imageUrl!) : null,
-            child: imageUrl?.isNotEmpty == true
+            foregroundImage: validImageUrl ? NetworkImage(imageUrl!) : null,
+            child: validImageUrl
                 ? null
                 : Icon(
                     Icons.person_rounded,

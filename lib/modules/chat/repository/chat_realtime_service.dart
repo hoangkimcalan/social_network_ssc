@@ -25,6 +25,7 @@ class ChatRealtimeService {
   StompUnsubscribe? _unsubscribe;
   bool _connected = false;
   bool _connecting = false;
+  int _connectionGeneration = 0;
 
   Stream<ChatRealtimeEvent> get events => _eventController.stream;
   Stream<ChatConnectionStatus> get statuses => _statusController.stream;
@@ -32,13 +33,16 @@ class ChatRealtimeService {
 
   Future<void> connect() async {
     if (_connected || _connecting || _client != null) return;
+    final generation = ++_connectionGeneration;
+    _connecting = true;
+    _emitStatus(ChatConnectionStatus.connecting);
     final token = await _tokenStorage.readAccessToken();
+    if (generation != _connectionGeneration) return;
     if (token?.isNotEmpty != true) {
+      _connecting = false;
       _emitStatus(ChatConnectionStatus.disconnected);
       return;
     }
-    _connecting = true;
-    _emitStatus(ChatConnectionStatus.connecting);
     _client = StompClient(
       config: StompConfig.sockJS(
         url: ApiPaths.realtimeUrl,
@@ -49,16 +53,16 @@ class ChatRealtimeService {
         stompConnectHeaders: <String, String>{
           'Authorization': 'Bearer $token',
         },
-        onConnect: _onConnect,
-        onDisconnect: (_) => _onDisconnected(),
-        onWebSocketDone: _onDisconnected,
-        onWebSocketError: (_) => _onDisconnected(),
-        onStompError: (_) => _onDisconnected(),
+        onConnect: (frame) => _onConnect(frame, generation),
+        onDisconnect: (_) => _onDisconnected(generation),
+        onWebSocketDone: () => _onDisconnected(generation),
+        onWebSocketError: (_) => _onDisconnected(generation),
+        onStompError: (_) => _onDisconnected(generation),
       ),
     )..activate();
   }
 
-  void sendText(SendChatMessageRequest request) {
+  void sendMessage(SendChatMessageRequest request) {
     _send(_sendDestination, request.toJson());
   }
 
@@ -87,19 +91,21 @@ class ChatRealtimeService {
     );
   }
 
-  void _onConnect(StompFrame frame) {
+  void _onConnect(StompFrame frame, int generation) {
+    if (generation != _connectionGeneration || _client == null) return;
     _connecting = false;
     _connected = true;
     _emitStatus(ChatConnectionStatus.connected);
     _unsubscribe?.call();
     _unsubscribe = _client?.subscribe(
       destination: _messageQueue,
-      callback: _onFrame,
+      callback: (frame) => _onFrame(frame, generation),
       headers: const <String, String>{'ack': 'auto'},
     );
   }
 
-  void _onFrame(StompFrame frame) {
+  void _onFrame(StompFrame frame, int generation) {
+    if (generation != _connectionGeneration) return;
     final body = frame.body ??
         (frame.binaryBody == null ? null : utf8.decode(frame.binaryBody!));
     if (body == null || body.isEmpty) return;
@@ -115,7 +121,8 @@ class ChatRealtimeService {
     }
   }
 
-  void _onDisconnected() {
+  void _onDisconnected(int generation) {
+    if (generation != _connectionGeneration) return;
     _connecting = false;
     _connected = false;
     _emitStatus(ChatConnectionStatus.disconnected);
@@ -125,13 +132,20 @@ class ChatRealtimeService {
     if (!_statusController.isClosed) _statusController.add(status);
   }
 
-  Future<void> close() async {
+  Future<void> disconnect() async {
+    _connectionGeneration++;
     _unsubscribe?.call();
     _unsubscribe = null;
-    _client?.deactivate();
+    final client = _client;
     _client = null;
     _connected = false;
     _connecting = false;
+    client?.deactivate();
+    _emitStatus(ChatConnectionStatus.disconnected);
+  }
+
+  Future<void> close() async {
+    await disconnect();
     await Future.wait<void>(<Future<void>>[
       _eventController.close(),
       _statusController.close(),

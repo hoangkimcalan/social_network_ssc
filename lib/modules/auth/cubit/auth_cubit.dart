@@ -3,29 +3,64 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/error_response.dart';
+import '../model/auth_session.dart';
 import '../repository/auth_repository.dart';
 import 'auth_state.dart';
 
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit(this._repository) : super(const AuthState()) {
+  AuthCubit(
+    this._repository, {
+    Future<void> Function()? onSessionEnded,
+    Future<void> Function(AuthSession session)? onSessionStarted,
+  })  : _onSessionEnded = onSessionEnded ?? _emptySessionCleanup,
+        _onSessionStarted = onSessionStarted ?? _emptySessionActivation,
+        super(const AuthState()) {
     _sessionExpiredSubscription = _repository.sessionExpired.listen((_) {
-      emit(
-        const AuthState(
-          sessionStatus: AuthSessionStatus.unauthenticated,
-          actionStatus: AuthActionStatus.failure,
-          message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-        ),
-      );
+      unawaited(_handleSessionExpired());
     });
   }
 
   final AuthRepository _repository;
+  final Future<void> Function() _onSessionEnded;
+  final Future<void> Function(AuthSession session) _onSessionStarted;
   late final StreamSubscription<void> _sessionExpiredSubscription;
+
+  static Future<void> _emptySessionCleanup() async {}
+  static Future<void> _emptySessionActivation(AuthSession session) async {}
+
+  Future<void> _cleanupSessionResources() async {
+    try {
+      await _onSessionEnded();
+    } on Object {
+      // Local cleanup must never prevent logout or session expiration.
+    }
+  }
+
+  Future<void> _activateSessionResources(AuthSession session) async {
+    try {
+      await _onSessionStarted(session);
+    } on Object {
+      // Push/realtime activation must never invalidate a valid login session.
+    }
+  }
+
+  Future<void> _handleSessionExpired() async {
+    await _cleanupSessionResources();
+    if (isClosed) return;
+    emit(
+      const AuthState(
+        sessionStatus: AuthSessionStatus.unauthenticated,
+        actionStatus: AuthActionStatus.failure,
+        message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      ),
+    );
+  }
 
   Future<void> restoreSession() async {
     emit(state.copyWith(sessionStatus: AuthSessionStatus.checking));
     try {
       final session = await _repository.restoreSession();
+      if (session == null) await _cleanupSessionResources();
       emit(
         state.copyWith(
           sessionStatus: session != null
@@ -37,8 +72,12 @@ class AuthCubit extends Cubit<AuthState> {
           clearMessage: true,
         ),
       );
+      if (session != null) {
+        unawaited(_activateSessionResources(session));
+      }
     } on Object {
       await _repository.clearSession();
+      await _cleanupSessionResources();
       emit(
         const AuthState(sessionStatus: AuthSessionStatus.unauthenticated),
       );
@@ -57,6 +96,7 @@ class AuthCubit extends Cubit<AuthState> {
       ),
     );
     try {
+      await _cleanupSessionResources();
       final session = await _repository.login(
         email: email,
         password: password,
@@ -70,6 +110,7 @@ class AuthCubit extends Cubit<AuthState> {
           message: 'Đăng nhập thành công.',
         ),
       );
+      unawaited(_activateSessionResources(session));
     } on ApiException catch (error) {
       emit(
         state.copyWith(
@@ -101,7 +142,9 @@ class AuthCubit extends Cubit<AuthState> {
         clearMessage: true,
       ),
     );
+    await _cleanupSessionResources();
     await _repository.logout();
+    if (isClosed) return;
     emit(
       const AuthState(
         sessionStatus: AuthSessionStatus.unauthenticated,
@@ -128,7 +171,9 @@ class AuthCubit extends Cubit<AuthState> {
         oldPassword: oldPassword,
         newPassword: newPassword,
       );
+      await _cleanupSessionResources();
       await _repository.clearSession();
+      if (isClosed) return;
       emit(
         const AuthState(
           sessionStatus: AuthSessionStatus.unauthenticated,

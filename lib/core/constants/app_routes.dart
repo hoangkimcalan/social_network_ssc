@@ -3,6 +3,7 @@ abstract final class AppRoutes {
   static const String login = '/login';
   static const String home = '/home';
   static const String profile = '/profile';
+  static const String userSearch = '/profile/search';
   static const String changePassword = '/change-password';
   static const String editProfile = '/profile/edit';
   static const String submissions = '/submissions';
@@ -24,6 +25,7 @@ abstract final class AppRoutes {
   static const String follows = '/relationships/follows';
   static const String blockedUsers = '/relationships/blocked';
   static const String conversations = '/conversations';
+  static const String notificationSettings = '/notifications/settings';
 
   static String publicProfile(int userId) => '/profile/$userId';
   static String postDetail(int postId) => '/posts/$postId';

@@ -6,6 +6,7 @@ import '../../../core/constants/api_paths.dart';
 import '../model/profile_media_upload.dart';
 import '../model/update_profile_request.dart';
 import '../model/user_profile.dart';
+import '../model/user_search_models.dart';
 
 class UserRepository {
   const UserRepository(this._apiClient);
@@ -22,6 +23,24 @@ class UserRepository {
     final response = await _apiClient.get(ApiPaths.userById(userId));
     final data = ApiEnvelope.fromJson(response).requireDataMap();
     return UserProfile.fromJson(data);
+  }
+
+  Future<UserSearchPage> searchUsers({
+    required String query,
+    int? after,
+    int limit = 20,
+  }) async {
+    final response = await _apiClient.get(
+      ApiPaths.globalSearch,
+      queryParameters: <String, dynamic>{
+        'query': query,
+        'type': 'USER',
+        'limit': limit,
+        if (after != null && after > 0) 'after': after,
+      },
+    );
+    final data = ApiEnvelope.fromJson(response).requireDataMap();
+    return UserSearchPage.fromJson(data);
   }
 
   Future<UserProfile> updateCurrentUser(UpdateProfileRequest request) async {

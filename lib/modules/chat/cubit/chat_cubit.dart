@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/constants/api_response_codes.dart';
 import '../../../core/constants/error_response.dart';
+import '../../../core/utilities/content_validator.dart';
 import '../model/chat_models.dart';
 import '../repository/chat_repository.dart';
 import 'chat_state.dart';
@@ -28,6 +31,11 @@ class ChatCubit extends Cubit<ChatState> {
   Timer? _typingTimer;
   Timer? _peerTypingTimer;
   bool _typingSent = false;
+  final List<_PendingOutgoingMessage> _pendingOutgoing =
+      <_PendingOutgoingMessage>[];
+  int? _directTargetUserId;
+  String? _directTargetName;
+  String? _directTargetAvatarUrl;
 
   Future<void> openConversation({
     required int conversationId,
@@ -51,6 +59,9 @@ class ChatCubit extends Cubit<ChatState> {
     required String targetName,
     String? targetAvatarUrl,
   }) async {
+    _directTargetUserId = targetUserId;
+    _directTargetName = targetName;
+    _directTargetAvatarUrl = targetAvatarUrl;
     emit(ChatState(
       status: ChatStatus.loading,
       connectionStatus: _repository.isRealtimeConnected
@@ -59,6 +70,20 @@ class ChatCubit extends Cubit<ChatState> {
       title: targetName.isNotEmpty ? targetName : 'Tin nhắn',
       avatarUrl: targetAvatarUrl,
     ));
+    if (targetUserId <= 0) {
+      emit(state.copyWith(
+        status: ChatStatus.failure,
+        message: 'Người dùng này không hợp lệ.',
+      ));
+      return;
+    }
+    if (currentUserId > 0 && targetUserId == currentUserId) {
+      emit(state.copyWith(
+        status: ChatStatus.failure,
+        message: 'Bạn không thể nhắn tin cho chính mình.',
+      ));
+      return;
+    }
     try {
       final detail = await _repository.createDirectConversation(targetUserId);
       if (detail.type.toUpperCase() != 'DIRECT' || detail.conversationId <= 0) {
@@ -67,21 +92,57 @@ class ChatCubit extends Cubit<ChatState> {
           message: 'Cuộc trò chuyện không hợp lệ.',
         );
       }
-      final other = detail.otherMember(currentUserId);
+      final targetMember = detail.memberById(targetUserId);
+      final currentMember = detail.memberById(currentUserId);
+      if (detail.members.isNotEmpty &&
+          (targetMember == null ||
+              (currentUserId > 0 && currentMember == null))) {
+        throw const ApiException(
+          code: 'CONVERSATION_MEMBER_MISMATCH',
+          message:
+              'Cuộc trò chuyện máy chủ trả về không khớp với người đã chọn.',
+        );
+      }
+      final other = targetMember ?? detail.otherMember(currentUserId);
       emit(state.copyWith(
         conversationId: detail.conversationId,
-        title:
-            targetName.isNotEmpty ? targetName : other?.fullName ?? detail.name,
-        avatarUrl: targetAvatarUrl ?? other?.avatarUrl ?? detail.avatarUrl,
+        title: other?.fullName ??
+            (targetName.isNotEmpty ? targetName : detail.name),
+        avatarUrl: other?.avatarUrl ?? targetAvatarUrl ?? detail.avatarUrl,
       ));
       await _loadFirstPage();
     } on ApiException catch (error) {
-      emit(state.copyWith(status: ChatStatus.failure, message: error.message));
+      final isServerFailure =
+          error.code == ApiResponseCodes.unknownSystemError ||
+              error.code == ApiResponseCodes.unhandledException ||
+              (error.httpStatus != null && error.httpStatus! >= 500);
+      emit(state.copyWith(
+        status: ChatStatus.failure,
+        message: isServerFailure
+            ? 'Máy chủ chưa thể mở cuộc trò chuyện. Vui lòng thử lại.'
+            : error.message,
+      ));
     } on Object {
       emit(state.copyWith(
         status: ChatStatus.failure,
         message: 'Không thể mở cuộc trò chuyện.',
       ));
+    }
+  }
+
+  Future<void> retryOpen() async {
+    final targetUserId = _directTargetUserId;
+    if (targetUserId != null) {
+      await openDirect(
+        targetUserId: targetUserId,
+        targetName: _directTargetName ?? state.title,
+        targetAvatarUrl: _directTargetAvatarUrl ?? state.avatarUrl,
+      );
+      return;
+    }
+    if (state.conversationId != null) {
+      emit(state.copyWith(status: ChatStatus.loading, clearMessage: true));
+      await _loadFirstPage();
     }
   }
 
@@ -179,18 +240,72 @@ class ChatCubit extends Cubit<ChatState> {
       return false;
     }
     emit(state.copyWith(isSending: true, clearMessage: true));
+    final request = SendChatMessageRequest(
+      conversationId: conversationId,
+      content: content,
+    );
+    final pending = _PendingOutgoingMessage.fromRequest(request);
+    _prunePendingOutgoing();
+    _pendingOutgoing.add(pending);
     try {
-      _repository.sendText(SendChatMessageRequest(
-        conversationId: conversationId,
-        content: content,
-      ));
+      _repository.sendMessage(request);
       await _sendTyping(false);
       emit(state.copyWith(isSending: false));
       return true;
     } on Object {
+      _pendingOutgoing.remove(pending);
       emit(state.copyWith(
         isSending: false,
         message: 'Không thể gửi tin nhắn. Vui lòng thử lại.',
+      ));
+      return false;
+    }
+  }
+
+  Future<bool> sendImage(Uint8List bytes, String fileName) async {
+    final validationMessage = ContentValidator.image(bytes, fileName);
+    if (validationMessage != null) {
+      emit(state.copyWith(message: validationMessage));
+      return false;
+    }
+    final conversationId = state.conversationId;
+    if (conversationId == null || state.isSending) return false;
+    if (state.connectionStatus != ChatConnectionStatus.connected) {
+      emit(state.copyWith(
+        message: 'Đang kết nối lại. Vui lòng thử gửi sau ít giây.',
+      ));
+      unawaited(_repository.connectRealtime());
+      return false;
+    }
+
+    emit(state.copyWith(isSending: true, clearMessage: true));
+    _prunePendingOutgoing();
+    _PendingOutgoingMessage? pending;
+    try {
+      final imageUrl = await _repository.uploadChatImage(
+        bytes: bytes,
+        fileName: fileName,
+      );
+      final request = SendChatMessageRequest(
+        conversationId: conversationId,
+        content: '',
+        messageType: 'IMAGE',
+        mediaUrls: <String>[imageUrl],
+      );
+      pending = _PendingOutgoingMessage.fromRequest(request);
+      _pendingOutgoing.add(pending);
+      _repository.sendMessage(request);
+      emit(state.copyWith(isSending: false));
+      return true;
+    } on ApiException catch (error) {
+      if (pending != null) _pendingOutgoing.remove(pending);
+      emit(state.copyWith(isSending: false, message: error.message));
+      return false;
+    } on Object {
+      if (pending != null) _pendingOutgoing.remove(pending);
+      emit(state.copyWith(
+        isSending: false,
+        message: 'Không thể gửi ảnh. Vui lòng thử lại.',
       ));
       return false;
     }
@@ -259,8 +374,15 @@ class ChatCubit extends Cubit<ChatState> {
     if (event.conversationId != state.conversationId) return;
     switch (event.type) {
       case ChatRealtimeEventType.newMessage:
-        final message = event.message;
+        var message = event.message;
         if (message == null || message.messageId <= 0) return;
+        final pendingMatch = _takePendingMatch(message);
+        final eventSenderId = event.userId;
+        if (pendingMatch != null) {
+          message = message.copyWith(senderId: currentUserId);
+        } else if (message.senderId <= 0 && eventSenderId != null) {
+          message = message.copyWith(senderId: eventSenderId);
+        }
         final merged = <int, ChatMessage>{
           message.messageId: message,
           for (final item in state.messages) item.messageId: item,
@@ -301,6 +423,36 @@ class ChatCubit extends Cubit<ChatState> {
     if (status == ChatConnectionStatus.connected) _markNewestRead();
   }
 
+  _PendingOutgoingMessage? _takePendingMatch(ChatMessage message) {
+    _prunePendingOutgoing();
+    final conversationId = state.conversationId;
+    if (conversationId == null) return null;
+    final index = _pendingOutgoing.indexWhere(
+      (pending) =>
+          pending.conversationId == conversationId &&
+          pending.content == message.content &&
+          pending.messageType == message.messageType.toUpperCase() &&
+          _sameMediaUrls(pending.mediaUrls, message.mediaUrls),
+    );
+    if (index < 0) return null;
+    return _pendingOutgoing.removeAt(index);
+  }
+
+  bool _sameMediaUrls(List<String> left, List<String> right) {
+    if (left.length != right.length) return false;
+    for (var index = 0; index < left.length; index++) {
+      if (left[index] != right[index]) return false;
+    }
+    return true;
+  }
+
+  void _prunePendingOutgoing() {
+    final expiresAt = DateTime.now().subtract(const Duration(seconds: 30));
+    _pendingOutgoing.removeWhere(
+      (pending) => pending.createdAt.isBefore(expiresAt),
+    );
+  }
+
   void _markNewestRead() {
     if (state.connectionStatus != ChatConnectionStatus.connected ||
         state.messages.isEmpty ||
@@ -334,4 +486,30 @@ class ChatCubit extends Cubit<ChatState> {
     await _statusSubscription.cancel();
     return super.close();
   }
+}
+
+class _PendingOutgoingMessage {
+  const _PendingOutgoingMessage({
+    required this.conversationId,
+    required this.content,
+    required this.messageType,
+    required this.mediaUrls,
+    required this.createdAt,
+  });
+
+  factory _PendingOutgoingMessage.fromRequest(SendChatMessageRequest request) {
+    return _PendingOutgoingMessage(
+      conversationId: request.conversationId,
+      content: request.content,
+      messageType: request.messageType.toUpperCase(),
+      mediaUrls: List<String>.unmodifiable(request.mediaUrls),
+      createdAt: DateTime.now(),
+    );
+  }
+
+  final int conversationId;
+  final String content;
+  final String messageType;
+  final List<String> mediaUrls;
+  final DateTime createdAt;
 }

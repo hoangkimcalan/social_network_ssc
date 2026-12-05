@@ -27,7 +27,14 @@ abstract final class ApiPaths {
   static const String followers = '$follows/followers';
   static const String following = '$follows/following';
   static const String blocks = '/blocks';
+  static const String globalSearch = '/search';
   static const String conversations = '/conversations';
+  static const String notifications = '/notifications';
+  static const String readAllNotifications = '$notifications/read-all';
+  static const String pushSettings = '/settings/push';
+  static const String syncFirebaseInstallation = '/devices/fid';
+  static const String unregisterFirebaseInstallation =
+      '/devices/fid/unregister';
   static const String directConversation = '$conversations/direct';
   static const String conversationPresence = '$conversations/presence';
   static const String realtimeUrl = '$baseUrl/ws';
@@ -76,6 +83,10 @@ abstract final class ApiPaths {
   static String blockUser(int targetUserId) => '$blocks/$targetUserId';
   static String conversationMessages(int conversationId) =>
       '$conversations/$conversationId/messages';
+  static String readNotification(int notificationId) =>
+      '$notifications/$notificationId/read';
+  static String conversationMembers(int conversationId) =>
+      '$conversations/$conversationId/members';
   static String messageById(int messageId) => '/messages/$messageId';
   static String submissionById(int sessionId) => '$submissions/$sessionId';
   static String answerQuestion(int questionId) =>

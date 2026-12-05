@@ -131,6 +131,8 @@ Mọi endpoint trên được ghép với base URL có prefix `/api/v1`.
 - Chỉ hỗ trợ chat trực tiếp 1-1.
 - Không cho phép tạo nhóm, tham gia nhóm hoặc chat nhóm dù backend có endpoint hỗ trợ.
 - Không cho phép tag người dùng trong đoạn chat.
+- Màn danh sách tin nhắn phải có ô tìm kiếm người dùng theo họ tên, email hoặc mã sinh viên/cán bộ qua `GET /search?type=USER`. Khi chọn một kết quả, client tạo hoặc lấy cuộc trò chuyện 1-1 qua `POST /conversations/direct` và mở thẳng màn chat bằng GoRouter.
+- Chat 1-1 hỗ trợ gửi ảnh tĩnh từ camera hoặc thư viện. Client kiểm tra ảnh tối đa 4 MB, không nhận ảnh động, upload qua `POST /medias/upload?purpose=CHAT`, sau đó gửi `message_type=IMAGE` và URL nhận được qua `/app/chat.send`.
 - Block phải ngăn cả REST và WebSocket/realtime chat giữa hai tài khoản.
 
 ## 7.1. Contract realtime hiện hành

@@ -38,11 +38,17 @@ import '../../modules/gamification/repository/gamification_repository.dart';
 import '../../modules/gamification/screen/gamification_screen.dart';
 import '../../modules/home/cubit/home_cubit.dart';
 import '../../modules/home/screen/home_shell_screen.dart';
+import '../../modules/notification/cubit/notification_cubit.dart';
+import '../../modules/notification/repository/notification_repository.dart';
+import '../../modules/notification/repository/push_notification_service.dart';
+import '../../modules/notification/screen/notification_settings_screen.dart';
 import '../../modules/profile/cubit/profile_cubit.dart';
+import '../../modules/profile/cubit/user_search_cubit.dart';
 import '../../modules/profile/repository/user_repository.dart';
 import '../../modules/profile/screen/edit_profile_screen.dart';
 import '../../modules/profile/screen/profile_screen.dart';
 import '../../modules/profile/screen/public_profile_screen.dart';
+import '../../modules/profile/screen/user_search_screen.dart';
 import '../../modules/post/cubit/feed_cubit.dart';
 import '../../modules/post/cubit/post_composer_cubit.dart';
 import '../../modules/post/cubit/post_detail_cubit.dart';
@@ -75,7 +81,7 @@ import '../utilities/go_router_refresh_stream.dart';
 import 'app_routes.dart';
 
 class AppRouter {
-  AppRouter(this._authCubit) {
+  AppRouter(this._authCubit, this._pushNotificationService) {
     _refreshStream = GoRouterRefreshStream(_authCubit.stream);
     router = GoRouter(
       initialLocation: AppRoutes.splash,
@@ -116,7 +122,15 @@ class AppRouter {
                 BlocProvider<ConversationListCubit>(
                   create: (context) => ConversationListCubit(
                     context.read<ChatRepository>(),
+                    currentUserId: _authCubit.state.session?.userId ?? 0,
                   )..load(),
+                ),
+                BlocProvider<NotificationCubit>(
+                  create: (context) => NotificationCubit(
+                    context.read<NotificationRepository>(),
+                    userId: _authCubit.state.session?.userId ?? 0,
+                    refreshRequests: _pushNotificationService.refreshRequests,
+                  )..loadNotifications(),
                 ),
               ],
               child: const HomeShellScreen(),
@@ -139,6 +153,15 @@ class AppRouter {
               ),
             ],
             child: const ProfileScreen(),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.userSearch,
+          builder: (context, state) => BlocProvider<UserSearchCubit>(
+            create: (context) => UserSearchCubit(
+              context.read<UserRepository>(),
+            ),
+            child: const UserSearchScreen(),
           ),
         ),
         GoRoute(
@@ -275,6 +298,7 @@ class AppRouter {
           builder: (context, state) => BlocProvider<ConversationListCubit>(
             create: (context) => ConversationListCubit(
               context.read<ChatRepository>(),
+              currentUserId: _authCubit.state.session?.userId ?? 0,
             )..load(),
             child: const ConversationsScreen(),
           ),
@@ -696,11 +720,24 @@ class AppRouter {
             );
           },
         ),
+        GoRoute(
+          path: AppRoutes.notificationSettings,
+          builder: (context, state) {
+            return BlocProvider<NotificationCubit>(
+              create: (context) => NotificationCubit(
+                context.read<NotificationRepository>(),
+                userId: _authCubit.state.session?.userId ?? 0,
+              )..loadSettings(),
+              child: const NotificationSettingsScreen(),
+            );
+          },
+        ),
       ],
     );
   }
 
   final AuthCubit _authCubit;
+  final PushNotificationService _pushNotificationService;
   late final GoRouterRefreshStream _refreshStream;
   late final GoRouter router;
 

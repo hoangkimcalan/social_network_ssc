@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -16,6 +19,8 @@ import 'modules/chat/repository/chat_repository.dart';
 import 'modules/exam/repository/exam_repository.dart';
 import 'modules/friendship/repository/friendship_repository.dart';
 import 'modules/gamification/repository/gamification_repository.dart';
+import 'modules/notification/repository/notification_repository.dart';
+import 'modules/notification/repository/push_notification_service.dart';
 import 'modules/profile/repository/user_repository.dart';
 import 'modules/post/repository/post_repository.dart';
 import 'modules/question_interaction/repository/question_interaction_repository.dart';
@@ -25,6 +30,11 @@ import 'modules/relationship/repository/relationship_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final firebaseEnabled = await _initializeFirebase();
+  if (firebaseEnabled) {
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  }
 
   const secureStorage = FlutterSecureStorage();
   final tokenStorage = TokenStorage(secureStorage);
@@ -47,7 +57,28 @@ Future<void> main() async {
   final friendshipRepository = FriendshipRepository(apiClient);
   final relationshipRepository = RelationshipRepository(apiClient);
   final chatRepository = ChatRepository(apiClient, tokenStorage);
-  final authCubit = AuthCubit(authRepository);
+  final notificationRepository = NotificationRepository(apiClient, preferences);
+  final pushNotificationService = PushNotificationService(
+    notificationRepository: notificationRepository,
+    enabled: firebaseEnabled,
+  );
+  if (firebaseEnabled) {
+    try {
+      await pushNotificationService.initialize();
+    } on Object {
+      // Firebase setup must not prevent REST-only use of the application.
+    }
+  }
+  final authCubit = AuthCubit(
+    authRepository,
+    onSessionStarted: (session) =>
+        pushNotificationService.activateSession(session.userId),
+    onSessionEnded: () async {
+      await pushNotificationService.deactivateSession();
+      await chatRepository.disconnectRealtime();
+      await notificationRepository.clearSession();
+    },
+  );
 
   runApp(
     MultiRepositoryProvider(
@@ -79,13 +110,32 @@ Future<void> main() async {
           value: relationshipRepository,
         ),
         RepositoryProvider<ChatRepository>.value(value: chatRepository),
+        RepositoryProvider<NotificationRepository>.value(
+          value: notificationRepository,
+        ),
+        RepositoryProvider<PushNotificationService>.value(
+          value: pushNotificationService,
+        ),
       ],
       child: BlocProvider<AuthCubit>.value(
         value: authCubit,
-        child: SocialNetworkApp(authCubit: authCubit),
+        child: SocialNetworkApp(
+          authCubit: authCubit,
+          pushNotificationService: pushNotificationService,
+        ),
       ),
     ),
   );
 
   unawaited(authCubit.restoreSession());
+}
+
+Future<bool> _initializeFirebase() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+  try {
+    await Firebase.initializeApp();
+    return true;
+  } on Object {
+    return false;
+  }
 }

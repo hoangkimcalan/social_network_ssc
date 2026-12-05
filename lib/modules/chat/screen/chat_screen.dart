@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utilities/app_snackbar.dart';
@@ -20,6 +21,7 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final ImagePicker _imagePicker = ImagePicker();
 
   @override
   void initState() {
@@ -56,7 +58,9 @@ class _ChatScreenState extends State<ChatScreen> {
         } else {
           AppSnackbar.showError(context, value);
         }
-        context.read<ChatCubit>().consumeMessage();
+        if (state.status != ChatStatus.failure) {
+          context.read<ChatCubit>().consumeMessage();
+        }
       },
       builder: (context, state) {
         return Scaffold(
@@ -102,6 +106,7 @@ class _ChatScreenState extends State<ChatScreen> {
               const Center(child: CircularProgressIndicator()),
             ChatStatus.failure => _ChatError(
                 message: state.message ?? 'Không thể mở cuộc trò chuyện.',
+                onRetry: context.read<ChatCubit>().retryOpen,
               ),
             ChatStatus.success => Column(
                 children: <Widget>[
@@ -114,6 +119,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         ChatConnectionStatus.connected,
                     sending: state.isSending,
                     onChanged: context.read<ChatCubit>().onComposerChanged,
+                    onPickImage: _pickImage,
                     onSend: _send,
                   ),
                 ],
@@ -177,14 +183,70 @@ class _ChatScreenState extends State<ChatScreen> {
     final sent = await context.read<ChatCubit>().sendText(_controller.text);
     if (sent && mounted) {
       _controller.clear();
-      if (_scrollController.hasClients) {
-        await _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
+      await _scrollToLatest();
+    }
+  }
+
+  Future<void> _pickImage() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              leading: const Icon(
+                Icons.camera_alt_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text('Chụp ảnh'),
+              onTap: () => sheetContext.pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text('Chọn từ thư viện'),
+              onTap: () => sheetContext.pop(ImageSource.gallery),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    try {
+      final file = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 88,
+        maxWidth: 2048,
+        maxHeight: 2048,
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      final sent = await context.read<ChatCubit>().sendImage(bytes, file.name);
+      if (sent && mounted) await _scrollToLatest();
+    } on Object {
+      if (mounted) {
+        AppSnackbar.showError(
+          context,
+          'Không thể mở ảnh. Vui lòng kiểm tra quyền truy cập.',
         );
       }
     }
+  }
+
+  Future<void> _scrollToLatest() async {
+    if (!_scrollController.hasClients) return;
+    await _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
   }
 
   Future<void> _showMessageActions(ChatMessage message, bool own) async {
@@ -300,7 +362,7 @@ class _MessageBubble extends StatelessWidget {
                   preview: message.replyToMessage!,
                   own: own,
                 ),
-              if (message.mediaUrls.isNotEmpty)
+              if (!message.revoked && message.mediaUrls.isNotEmpty)
                 ...message.mediaUrls.take(4).map(
                       (url) => Padding(
                         padding: const EdgeInsets.only(bottom: 6),
@@ -320,14 +382,17 @@ class _MessageBubble extends StatelessWidget {
                         ),
                       ),
                     ),
-              Text(
-                message.revoked ? 'Tin nhắn đã được thu hồi' : message.content,
-                style: TextStyle(
-                  color: textColor,
-                  fontStyle:
-                      message.revoked ? FontStyle.italic : FontStyle.normal,
+              if (message.revoked || message.content.trim().isNotEmpty)
+                Text(
+                  message.revoked
+                      ? 'Tin nhắn đã được thu hồi'
+                      : message.content,
+                  style: TextStyle(
+                    color: textColor,
+                    fontStyle:
+                        message.revoked ? FontStyle.italic : FontStyle.normal,
+                  ),
                 ),
-              ),
               const SizedBox(height: 3),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -408,6 +473,7 @@ class _MessageComposer extends StatelessWidget {
     required this.enabled,
     required this.sending,
     required this.onChanged,
+    required this.onPickImage,
     required this.onSend,
   });
 
@@ -415,6 +481,7 @@ class _MessageComposer extends StatelessWidget {
   final bool enabled;
   final bool sending;
   final ValueChanged<String> onChanged;
+  final VoidCallback onPickImage;
   final VoidCallback onSend;
 
   @override
@@ -429,6 +496,13 @@ class _MessageComposer extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: <Widget>[
+              IconButton(
+                tooltip: 'Gửi ảnh',
+                onPressed: enabled && !sending ? onPickImage : null,
+                color: AppColors.primary,
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+              ),
+              const SizedBox(width: 2),
               Expanded(
                 child: TextField(
                   controller: controller,
@@ -504,9 +578,10 @@ class _RealtimeBanner extends StatelessWidget {
 }
 
 class _ChatError extends StatelessWidget {
-  const _ChatError({required this.message});
+  const _ChatError({required this.message, required this.onRetry});
 
   final String message;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -523,6 +598,12 @@ class _ChatError extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Thử lại'),
+            ),
           ],
         ),
       ),
