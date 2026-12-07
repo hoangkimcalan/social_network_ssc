@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:socialnetwork/core/constants/app_colors.dart';
 import 'package:socialnetwork/modules/notification/cubit/notification_cubit.dart';
 import 'package:socialnetwork/modules/notification/model/notification_models.dart';
 import 'package:socialnetwork/modules/notification/repository/notification_repository.dart';
@@ -80,6 +81,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Bạn chưa có thông báo nào.'), findsOneWidget);
+    final readAllIcon = tester.widget<Icon>(
+      find.byIcon(Icons.done_all_rounded),
+    );
+    expect(readAllIcon.color, AppColors.whiteMuted);
     expect(tester.takeException(), isNull);
   });
 

@@ -12,6 +12,7 @@ import 'app.dart';
 import 'core/constants/api_client.dart';
 import 'core/utilities/token_storage.dart';
 import 'modules/academic_management/repository/academic_repository.dart';
+import 'modules/ai_integration/repository/ai_repository.dart';
 import 'modules/auth/cubit/auth_cubit.dart';
 import 'modules/auth/repository/auth_repository.dart';
 import 'modules/badge/repository/badge_repository.dart';
@@ -19,6 +20,7 @@ import 'modules/chat/repository/chat_repository.dart';
 import 'modules/exam/repository/exam_repository.dart';
 import 'modules/friendship/repository/friendship_repository.dart';
 import 'modules/gamification/repository/gamification_repository.dart';
+import 'modules/lecture_video/repository/lecture_video_repository.dart';
 import 'modules/notification/repository/notification_repository.dart';
 import 'modules/notification/repository/push_notification_service.dart';
 import 'modules/profile/repository/user_repository.dart';
@@ -27,6 +29,8 @@ import 'modules/question_interaction/repository/question_interaction_repository.
 import 'modules/question_review/repository/question_review_repository.dart';
 import 'modules/question_submission/repository/submission_repository.dart';
 import 'modules/relationship/repository/relationship_repository.dart';
+import 'modules/report/repository/report_repository.dart';
+import 'modules/search/repository/search_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,6 +50,7 @@ Future<void> main() async {
   final userRepository = UserRepository(apiClient);
   final submissionRepository = SubmissionRepository(apiClient);
   final questionReviewRepository = QuestionReviewRepository(apiClient);
+  final aiRepository = AiRepository(apiClient);
   final academicRepository = AcademicRepository(apiClient);
   final questionInteractionRepository =
       QuestionInteractionRepository(apiClient);
@@ -54,10 +59,13 @@ Future<void> main() async {
   final badgeRepository = BadgeRepository(apiClient);
   final preferences = await SharedPreferences.getInstance();
   final postRepository = PostRepository(apiClient, preferences);
+  final lectureVideoRepository = LectureVideoRepository(apiClient);
   final friendshipRepository = FriendshipRepository(apiClient);
   final relationshipRepository = RelationshipRepository(apiClient);
   final chatRepository = ChatRepository(apiClient, tokenStorage);
   final notificationRepository = NotificationRepository(apiClient, preferences);
+  final searchRepository = SearchRepository(apiClient);
+  final reportRepository = ReportRepository(apiClient);
   final pushNotificationService = PushNotificationService(
     notificationRepository: notificationRepository,
     enabled: firebaseEnabled,
@@ -91,6 +99,7 @@ Future<void> main() async {
         RepositoryProvider<QuestionReviewRepository>.value(
           value: questionReviewRepository,
         ),
+        RepositoryProvider<AiRepository>.value(value: aiRepository),
         RepositoryProvider<AcademicRepository>.value(
           value: academicRepository,
         ),
@@ -103,6 +112,9 @@ Future<void> main() async {
         ),
         RepositoryProvider<BadgeRepository>.value(value: badgeRepository),
         RepositoryProvider<PostRepository>.value(value: postRepository),
+        RepositoryProvider<LectureVideoRepository>.value(
+          value: lectureVideoRepository,
+        ),
         RepositoryProvider<FriendshipRepository>.value(
           value: friendshipRepository,
         ),
@@ -113,6 +125,8 @@ Future<void> main() async {
         RepositoryProvider<NotificationRepository>.value(
           value: notificationRepository,
         ),
+        RepositoryProvider<SearchRepository>.value(value: searchRepository),
+        RepositoryProvider<ReportRepository>.value(value: reportRepository),
         RepositoryProvider<PushNotificationService>.value(
           value: pushNotificationService,
         ),

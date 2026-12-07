@@ -142,6 +142,28 @@ class PostRepository {
     return post;
   }
 
+  Future<SocialPost> createLearningVideoPost({
+    required String content,
+    required PostMedia media,
+    required int subjectId,
+  }) async {
+    final response = await _apiClient.post(
+      ApiPaths.posts,
+      data: <String, dynamic>{
+        'content': content.trim(),
+        'media_urls': <Map<String, dynamic>>[media.toJson()],
+        'visibility': 'PUBLIC',
+        'subject_id': subjectId,
+        'post_type': 'LEARNING_VIDEO',
+      },
+    );
+    final post = SocialPost.fromJson(
+      ApiEnvelope.fromJson(response).requireDataMap(),
+    );
+    await _invalidateFeedCaches();
+    return post;
+  }
+
   Future<SocialPost> updatePost({
     required int postId,
     required String content,

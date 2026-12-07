@@ -66,7 +66,9 @@ class PostMedia extends Equatable {
     this.width,
     this.height,
     this.size,
+    this.duration,
     this.name,
+    this.thumbnailUrl,
   });
 
   final String url;
@@ -75,7 +77,11 @@ class PostMedia extends Equatable {
   final int? width;
   final int? height;
   final int? size;
+  final int? duration;
   final String? name;
+  final String? thumbnailUrl;
+
+  bool get isVideo => type.toUpperCase() == 'VIDEO';
 
   factory PostMedia.fromJson(Object? value) {
     if (value is String) return PostMedia(url: value);
@@ -92,7 +98,9 @@ class PostMedia extends Equatable {
       size: json['size'] == null
           ? (json['file_size'] == null ? null : _asInt(json['file_size']))
           : _asInt(json['size']),
+      duration: json['duration'] == null ? null : _asInt(json['duration']),
       name: _asNullableString(json['name']),
+      thumbnailUrl: _asNullableString(json['thumbnail_url']),
     );
   }
 
@@ -103,12 +111,23 @@ class PostMedia extends Equatable {
         if (width != null) 'width': width,
         if (height != null) 'height': height,
         if (size != null) 'size': size,
+        if (duration != null) 'duration': duration,
         if (name != null) 'name': name,
+        if (thumbnailUrl != null) 'thumbnail_url': thumbnailUrl,
       };
 
   @override
-  List<Object?> get props =>
-      <Object?>[url, objectKey, type, width, height, size, name];
+  List<Object?> get props => <Object?>[
+        url,
+        objectKey,
+        type,
+        width,
+        height,
+        size,
+        duration,
+        name,
+        thumbnailUrl,
+      ];
 }
 
 class SocialPost extends Equatable {

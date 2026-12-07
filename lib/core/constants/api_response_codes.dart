@@ -23,6 +23,8 @@ abstract final class ApiResponseCodes {
   static const String accessDenied = '1009';
   static const String actionAlreadyPerformed = '1010';
   static const String contentViolatesPolicy = '1011';
+  static const String storageQuotaExceeded = '1017';
+  static const String storageQuotaUnavailable = '1018';
 
   static const String userNotVerified = '9992';
   static const String verificationCodeInvalid = '9993';
@@ -95,6 +97,14 @@ abstract final class ApiResponseCodes {
     contentViolatesPolicy: ApiResponseCodeInfo(
       name: 'CONTENT_VIOLATES_POLICY',
       message: 'Nội dung vi phạm tiêu chuẩn cộng đồng',
+    ),
+    storageQuotaExceeded: ApiResponseCodeInfo(
+      name: 'STORAGE_QUOTA_EXCEEDED',
+      message: 'Tài khoản đã vượt quá dung lượng lưu trữ cho phép',
+    ),
+    storageQuotaUnavailable: ApiResponseCodeInfo(
+      name: 'STORAGE_QUOTA_UNAVAILABLE',
+      message: 'Kho lưu trữ tạm thời chưa sẵn sàng',
     ),
     userNotVerified: ApiResponseCodeInfo(
       name: 'USER_NOT_VERIFIED',

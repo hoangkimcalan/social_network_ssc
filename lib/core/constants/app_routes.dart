@@ -19,6 +19,7 @@ abstract final class AppRoutes {
   static const String gamification = '/gamification';
   static const String badges = '/badges';
   static const String createPost = '/posts/create';
+  static const String uploadLectureVideo = '/posts/lecture-video';
   static const String posts = '/posts';
   static const String imageViewer = '/images';
   static const String friendships = '/relationships/friends';
@@ -26,6 +27,7 @@ abstract final class AppRoutes {
   static const String blockedUsers = '/relationships/blocked';
   static const String conversations = '/conversations';
   static const String notificationSettings = '/notifications/settings';
+  static const String report = '/report';
 
   static String publicProfile(int userId) => '/profile/$userId';
   static String postDetail(int postId) => '/posts/$postId';
@@ -50,4 +52,8 @@ abstract final class AppRoutes {
       '$conversations/$conversationId';
   static String directChat(int targetUserId) =>
       '$conversations/direct/$targetUserId';
+  static String aiRefineQuestion(int questionId) =>
+      '$questionReviews/questions/$questionId/ai-refine';
+  static String reportTarget({required String type, required int id}) =>
+      '$report?targetType=$type&targetId=$id';
 }

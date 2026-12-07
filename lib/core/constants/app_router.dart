@@ -11,6 +11,9 @@ import '../../modules/academic_management/screen/course_classes_screen.dart';
 import '../../modules/academic_management/screen/create_course_class_screen.dart';
 import '../../modules/academic_management/screen/subject_catalog_screen.dart';
 import '../../modules/academic_management/screen/subject_topics_screen.dart';
+import '../../modules/ai_integration/cubit/ai_cubit.dart';
+import '../../modules/ai_integration/repository/ai_repository.dart';
+import '../../modules/ai_integration/screen/ai_refine_screen.dart';
 import '../../modules/auth/cubit/auth_cubit.dart';
 import '../../modules/auth/cubit/auth_state.dart';
 import '../../modules/auth/screen/change_password_screen.dart';
@@ -38,17 +41,18 @@ import '../../modules/gamification/repository/gamification_repository.dart';
 import '../../modules/gamification/screen/gamification_screen.dart';
 import '../../modules/home/cubit/home_cubit.dart';
 import '../../modules/home/screen/home_shell_screen.dart';
+import '../../modules/lecture_video/cubit/lecture_video_cubit.dart';
+import '../../modules/lecture_video/repository/lecture_video_repository.dart';
+import '../../modules/lecture_video/screen/lecture_video_upload_screen.dart';
 import '../../modules/notification/cubit/notification_cubit.dart';
 import '../../modules/notification/repository/notification_repository.dart';
 import '../../modules/notification/repository/push_notification_service.dart';
 import '../../modules/notification/screen/notification_settings_screen.dart';
 import '../../modules/profile/cubit/profile_cubit.dart';
-import '../../modules/profile/cubit/user_search_cubit.dart';
 import '../../modules/profile/repository/user_repository.dart';
 import '../../modules/profile/screen/edit_profile_screen.dart';
 import '../../modules/profile/screen/profile_screen.dart';
 import '../../modules/profile/screen/public_profile_screen.dart';
-import '../../modules/profile/screen/user_search_screen.dart';
 import '../../modules/post/cubit/feed_cubit.dart';
 import '../../modules/post/cubit/post_composer_cubit.dart';
 import '../../modules/post/cubit/post_detail_cubit.dart';
@@ -77,6 +81,13 @@ import '../../modules/relationship/cubit/relationship_cubit.dart';
 import '../../modules/relationship/repository/relationship_repository.dart';
 import '../../modules/relationship/screen/blocked_users_screen.dart';
 import '../../modules/relationship/screen/follow_relationships_screen.dart';
+import '../../modules/report/cubit/report_cubit.dart';
+import '../../modules/report/model/report_models.dart';
+import '../../modules/report/repository/report_repository.dart';
+import '../../modules/report/screen/report_screen.dart';
+import '../../modules/search/cubit/search_cubit.dart';
+import '../../modules/search/repository/search_repository.dart';
+import '../../modules/search/screen/global_search_screen.dart';
 import '../utilities/go_router_refresh_stream.dart';
 import 'app_routes.dart';
 
@@ -157,12 +168,32 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.userSearch,
-          builder: (context, state) => BlocProvider<UserSearchCubit>(
-            create: (context) => UserSearchCubit(
-              context.read<UserRepository>(),
+          builder: (context, state) => BlocProvider<SearchCubit>(
+            create: (context) => SearchCubit(
+              context.read<SearchRepository>(),
             ),
-            child: const UserSearchScreen(),
+            child: const GlobalSearchScreen(),
           ),
+        ),
+        GoRoute(
+          path: AppRoutes.report,
+          builder: (context, state) {
+            final type = ReportTargetTypeX.tryParse(
+              state.uri.queryParameters['targetType'] ?? '',
+            );
+            final id = int.tryParse(
+              state.uri.queryParameters['targetId'] ?? '',
+            );
+            if (type == null || id == null || id <= 0) {
+              return const _InvalidReportTargetScreen();
+            }
+            return BlocProvider<ReportCubit>(
+              create: (context) => ReportCubit(
+                context.read<ReportRepository>(),
+              ),
+              child: ReportScreen(targetType: type, targetId: id),
+            );
+          },
         ),
         GoRoute(
           path: AppRoutes.createPost,
@@ -172,6 +203,21 @@ class AppRouter {
             ),
             child: const PostComposerScreen(),
           ),
+        ),
+        GoRoute(
+          path: AppRoutes.uploadLectureVideo,
+          builder: (context, state) {
+            final role = _authCubit.state.session?.role.toUpperCase() ?? '';
+            return BlocProvider<LectureVideoCubit>(
+              create: (context) => LectureVideoCubit(
+                repository: context.read<LectureVideoRepository>(),
+                postRepository: context.read<PostRepository>(),
+                academicRepository: context.read<AcademicRepository>(),
+                isAdmin: role == 'ADMIN',
+              )..loadSubjects(),
+              child: const LectureVideoUploadScreen(),
+            );
+          },
         ),
         GoRoute(
           path: '${AppRoutes.posts}/:postId/edit',
@@ -479,6 +525,20 @@ class AppRouter {
                 sessionId: sessionId,
                 questionId: questionId,
               ),
+            );
+          },
+        ),
+        GoRoute(
+          path: '${AppRoutes.questionReviews}/questions/:questionId/ai-refine',
+          builder: (context, state) {
+            final questionId =
+                int.tryParse(state.pathParameters['questionId'] ?? '');
+            if (questionId == null || questionId <= 0) {
+              return const _InvalidQuestionIdScreen();
+            }
+            return BlocProvider<AiCubit>(
+              create: (context) => AiCubit(context.read<AiRepository>()),
+              child: AiRefineScreen(questionId: questionId),
             );
           },
         ),
@@ -857,6 +917,17 @@ class _InvalidConversationIdScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       body: Center(child: Text('ID cuộc trò chuyện không hợp lệ.')),
+    );
+  }
+}
+
+class _InvalidReportTargetScreen extends StatelessWidget {
+  const _InvalidReportTargetScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(child: Text('Đối tượng báo cáo không hợp lệ.')),
     );
   }
 }

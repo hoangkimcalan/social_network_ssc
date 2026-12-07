@@ -181,6 +181,20 @@ class QuestionReviewDetailScreen extends StatelessWidget {
                                       questionId: entry.$2.questionId,
                                     )
                                 : null,
+                            onAiRefine: !detail.isReadOnly
+                                ? () async {
+                                    final changed = await context.push<bool>(
+                                      AppRoutes.aiRefineQuestion(
+                                        entry.$2.questionId,
+                                      ),
+                                    );
+                                    if (changed == true && context.mounted) {
+                                      await context
+                                          .read<QuestionReviewCubit>()
+                                          .loadDetail(sessionId);
+                                    }
+                                  }
+                                : null,
                             onViewDuplicateMatches:
                                 detail.duplicateWarnings.any(
                               (warning) =>
@@ -326,6 +340,7 @@ class _ReviewQuestionCard extends StatelessWidget {
     required this.duplicateWarnings,
     required this.onChanged,
     required this.onEdit,
+    this.onAiRefine,
     this.onRetryDuplicateCheck,
     this.onViewDuplicateMatches,
   });
@@ -337,6 +352,7 @@ class _ReviewQuestionCard extends StatelessWidget {
   final List<DuplicateWarning> duplicateWarnings;
   final VoidCallback onChanged;
   final VoidCallback onEdit;
+  final VoidCallback? onAiRefine;
   final VoidCallback? onRetryDuplicateCheck;
   final VoidCallback? onViewDuplicateMatches;
 
@@ -468,6 +484,12 @@ class _ReviewQuestionCard extends StatelessWidget {
                       onPressed: onEdit,
                       icon: const Icon(Icons.edit_outlined),
                       label: const Text('Chỉnh sửa'),
+                    ),
+                  if (onAiRefine != null)
+                    TextButton.icon(
+                      onPressed: onAiRefine,
+                      icon: const Icon(Icons.auto_awesome_rounded),
+                      label: const Text('AI tinh chỉnh'),
                     ),
                   if (onRetryDuplicateCheck != null)
                     TextButton.icon(

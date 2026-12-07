@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
@@ -92,6 +93,37 @@ class ApiClient {
     );
   }
 
+  Stream<String> postEventStream(
+    String path, {
+    Object? data,
+    bool requiresAuth = true,
+  }) async* {
+    try {
+      final response = await _dio.post<ResponseBody>(
+        path,
+        data: data,
+        options: Options(
+          responseType: ResponseType.stream,
+          headers: const <String, String>{'Accept': 'text/event-stream'},
+          extra: <String, dynamic>{_requiresAuthKey: requiresAuth},
+        ),
+      );
+      final body = response.data;
+      if (body == null) {
+        throw const ApiException(
+          code: ApiResponseCodes.invalidParameterType,
+          message: 'Máy chủ không trả về luồng dữ liệu AI.',
+        );
+      }
+      yield* body.stream
+          .cast<List<int>>()
+          .transform(utf8.decoder)
+          .transform(const LineSplitter());
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
   Future<Map<String, dynamic>> put(
     String path, {
     Object? data,
@@ -122,6 +154,24 @@ class ApiClient {
         }),
       ),
     );
+  }
+
+  Future<void> deleteNoContent(
+    String path, {
+    Object? data,
+    bool requiresAuth = true,
+  }) async {
+    try {
+      await _dio.delete<Object?>(
+        path,
+        data: data,
+        options: Options(extra: <String, dynamic>{
+          _requiresAuthKey: requiresAuth,
+        }),
+      );
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
   }
 
   Future<String> refreshAccessToken() {

@@ -93,6 +93,12 @@ Mọi endpoint trên được ghép với base URL có prefix `/api/v1`.
 - Cho phép chụp ảnh ngay trong ứng dụng và chọn ảnh có sẵn trên thiết bị.
 - Ảnh phải hiển thị theo crop/alignment ở trung tâm.
 - Trải nghiệm xem ảnh cá nhân, ảnh bài viết và video phải gần giống Facebook.
+- Giảng viên/ADMIN tải video bài giảng MP4 hoặc WebM trực tiếp lên R2 theo
+  multipart qua nhóm endpoint `/lecturer/medias/lecture-uploads`. Client sinh
+  UUID ổn định cho phiên, tải từng part bằng presigned URL mà không gửi Bearer
+  token tới R2, complete rồi dùng `MediaItem` trả về để tạo bài
+  `LEARNING_VIDEO` gắn với môn học. Video tối đa theo cấu hình backend, mặc định
+  2 GiB; client hỗ trợ tiếp tục các part đã tải trong cùng phiên.
 - Mỗi bài viết đều có chức năng báo cáo vi phạm.
 
 ## 4. Feed và tìm kiếm

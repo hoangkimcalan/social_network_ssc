@@ -61,6 +61,13 @@ class MenuScreen extends StatelessWidget {
           subtitle: 'Tạo, quản lý và xuất đề',
           route: AppRoutes.exams,
         ),
+      if (role == 'LECTURER' || role == 'ADMIN')
+        const _MenuShortcut(
+          label: 'Video bài giảng',
+          icon: Icons.video_library_outlined,
+          subtitle: 'Tải và đăng video theo môn học',
+          route: AppRoutes.uploadLectureVideo,
+        ),
       const _MenuShortcut(
         label: 'Danh mục môn học',
         icon: Icons.menu_book_outlined,

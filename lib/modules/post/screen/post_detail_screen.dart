@@ -138,6 +138,14 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       }),
                       onEdit: () => _edit(state.post!.postId),
                       onDelete: _deletePost,
+                      onReport: state.post!.author.userId == currentUserId
+                          ? null
+                          : () => context.push(
+                                AppRoutes.reportTarget(
+                                  type: 'POST',
+                                  id: state.post!.postId,
+                                ),
+                              ),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
@@ -166,6 +174,14 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                             onDelete: comment.author.userId == currentUserId
                                 ? () => _confirmDeleteComment(comment.commentId)
                                 : null,
+                            onReport: comment.author.userId == currentUserId
+                                ? null
+                                : () => context.push(
+                                      AppRoutes.reportTarget(
+                                        type: 'COMMENT',
+                                        id: comment.commentId,
+                                      ),
+                                    ),
                           )),
                     if (state.hasNext)
                       Center(
@@ -233,6 +249,7 @@ class _CommentTile extends StatelessWidget {
     required this.currentUserId,
     required this.onReply,
     this.onDelete,
+    this.onReport,
     this.indent = 0,
   });
 
@@ -240,6 +257,7 @@ class _CommentTile extends StatelessWidget {
   final int currentUserId;
   final VoidCallback onReply;
   final VoidCallback? onDelete;
+  final VoidCallback? onReport;
   final double indent;
 
   @override
@@ -303,6 +321,10 @@ class _CommentTile extends StatelessWidget {
                               TextButton(
                                   onPressed: onDelete,
                                   child: const Text('Xóa')),
+                            if (onReport != null)
+                              TextButton(
+                                  onPressed: onReport,
+                                  child: const Text('Báo cáo')),
                           ],
                         ],
                       ),
@@ -322,6 +344,14 @@ class _CommentTile extends StatelessWidget {
                         .read<PostDetailCubit>()
                         .deleteComment(reply.commentId)
                     : null,
+                onReport: reply.author.userId == currentUserId
+                    ? null
+                    : () => context.push(
+                          AppRoutes.reportTarget(
+                            type: 'COMMENT',
+                            id: reply.commentId,
+                          ),
+                        ),
               )),
         ],
       ),

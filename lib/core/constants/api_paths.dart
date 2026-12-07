@@ -28,6 +28,9 @@ abstract final class ApiPaths {
   static const String following = '$follows/following';
   static const String blocks = '/blocks';
   static const String globalSearch = '/search';
+  static const String savedSearches = '/search/saved';
+  static const String reports = '/report';
+  static const String reportEvidence = '/report/evidence';
   static const String conversations = '/conversations';
   static const String notifications = '/notifications';
   static const String readAllNotifications = '$notifications/read-all';
@@ -43,6 +46,7 @@ abstract final class ApiPaths {
   static const String enrolledCourseClasses =
       '/sessions/my-enrolled-course-classes';
   static const String mediaUpload = '/medias/upload';
+  static const String lectureVideoUploads = '/lecturer/medias/lecture-uploads';
   static const String reviewableSessions = '/lecturer/sessions/reviewable';
   static const String approveQuestions = '/lecturer/sessions/approve';
   static const String rejectQuestions = '/lecturer/sessions/reject';
@@ -74,6 +78,12 @@ abstract final class ApiPaths {
 
   static String userById(int userId) => '/users/$userId';
   static String postById(int postId) => '$posts/$postId';
+  static String lectureVideoUpload(String uploadId) =>
+      '$lectureVideoUploads/$uploadId';
+  static String lectureVideoUploadPart(String uploadId, int partNumber) =>
+      '${lectureVideoUpload(uploadId)}/parts/$partNumber';
+  static String completeLectureVideoUpload(String uploadId) =>
+      '${lectureVideoUpload(uploadId)}/complete';
   static String userPosts(int userId) => '/users/$userId/posts';
   static String commentById(int commentId) => '$comments/$commentId';
   static String cancelFriendRequest(int receiverId) =>
@@ -98,6 +108,14 @@ abstract final class ApiPaths {
       '/questions/$questionId/ratings';
   static String reportQuestion(int questionId) =>
       '/questions/$questionId/report';
+  static String aiRefineQuestion(int questionId) =>
+      '/questions/$questionId/ai-refine';
+  static String aiRefineQuestionStream(int questionId) =>
+      '/questions/$questionId/ai-refine/stream';
+  static String aiApplyQuestion(int questionId) =>
+      '/questions/$questionId/ai-apply';
+  static String savedSearchById(int savedSearchId) =>
+      '$savedSearches/$savedSearchId';
   static String sessionQuestions(int sessionId) =>
       '/sessions/$sessionId/questions';
   static String examById(int examId) => '$lecturerExams/$examId';

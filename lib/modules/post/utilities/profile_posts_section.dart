@@ -84,6 +84,14 @@ class ProfilePostsSection extends StatelessWidget {
                     onDelete: isOwnProfile
                         ? () => _confirmDelete(context, post.postId)
                         : null,
+                    onReport: isOwnProfile
+                        ? null
+                        : () => context.push(
+                              AppRoutes.reportTarget(
+                                type: 'POST',
+                                id: post.postId,
+                              ),
+                            ),
                   ),
                 ),
               ),

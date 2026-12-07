@@ -219,11 +219,40 @@ class _SelectedImages extends StatelessWidget {
       itemCount: existing.length + local.length,
       itemBuilder: (context, index) {
         final isExisting = index < existing.length;
-        final image = isExisting
-            ? Image.network(existing[index].url,
-                fit: BoxFit.cover, alignment: Alignment.center)
-            : Image.memory(local[index - existing.length].bytes,
-                fit: BoxFit.cover, alignment: Alignment.center);
+        final existingMedia = isExisting ? existing[index] : null;
+        final image = existingMedia?.isVideo == true
+            ? ColoredBox(
+                color: AppColors.textPrimary,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    if (existingMedia!.thumbnailUrl?.isNotEmpty == true)
+                      Image.network(
+                        existingMedia.thumbnailUrl!,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.center,
+                      ),
+                    const Center(
+                      child: Icon(
+                        Icons.play_circle_fill_rounded,
+                        color: AppColors.white,
+                        size: 52,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : isExisting
+                ? Image.network(
+                    existing[index].url,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
+                  )
+                : Image.memory(
+                    local[index - existing.length].bytes,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
+                  );
         return Stack(
           fit: StackFit.expand,
           children: <Widget>[

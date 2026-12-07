@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../auth/cubit/auth_cubit.dart';
 import '../cubit/notification_cubit.dart';
@@ -28,21 +29,31 @@ class NotificationsScreen extends StatelessWidget {
         context.read<NotificationCubit>().consumeFeedback();
       },
       builder: (context, state) {
+        final canMarkAllAsRead =
+            state.unreadCount > 0 && !state.isMarkingAllRead;
         return Scaffold(
           appBar: AppBar(
             title: const Text('Thông báo'),
             actions: <Widget>[
               IconButton(
                 tooltip: 'Đánh dấu tất cả đã đọc',
-                onPressed: state.unreadCount == 0 || state.isMarkingAllRead
-                    ? null
-                    : () => context.read<NotificationCubit>().markAllAsRead(),
+                onPressed: canMarkAllAsRead
+                    ? () => context.read<NotificationCubit>().markAllAsRead()
+                    : null,
                 icon: state.isMarkingAllRead
                     ? const SizedBox.square(
                         dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.white,
+                        ),
                       )
-                    : const Icon(Icons.done_all_rounded),
+                    : Icon(
+                        Icons.done_all_rounded,
+                        color: canMarkAllAsRead
+                            ? AppColors.white
+                            : AppColors.whiteMuted,
+                      ),
               ),
               IconButton(
                 tooltip: 'Cài đặt thông báo',

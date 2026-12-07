@@ -153,6 +153,14 @@ class _FeedScreenState extends State<FeedScreen> {
                               _openImages(post.media, imageIndex),
                           onEdit: () => _edit(post.postId),
                           onDelete: () => _confirmDelete(post.postId),
+                          onReport: post.author.userId == (session?.userId ?? 0)
+                              ? null
+                              : () => context.push(
+                                    AppRoutes.reportTarget(
+                                      type: 'POST',
+                                      id: post.postId,
+                                    ),
+                                  ),
                         );
                       },
                     ),

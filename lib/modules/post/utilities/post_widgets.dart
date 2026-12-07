@@ -128,6 +128,9 @@ class _PostImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (media.isVideo) {
+      return _PostVideoPreview(media: media);
+    }
     return InkWell(
       onTap: onTap,
       child: Image.network(
@@ -149,6 +152,61 @@ class _PostImage extends StatelessWidget {
   }
 }
 
+class _PostVideoPreview extends StatelessWidget {
+  const _PostVideoPreview({required this.media});
+
+  final PostMedia media;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumbnail = media.thumbnailUrl;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        if (thumbnail?.isNotEmpty == true)
+          Image.network(
+            thumbnail!,
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            errorBuilder: (_, __, ___) => const ColoredBox(
+              color: AppColors.textPrimary,
+            ),
+          )
+        else
+          const ColoredBox(color: AppColors.textPrimary),
+        const Center(
+          child: CircleAvatar(
+            radius: 29,
+            backgroundColor: AppColors.whiteMuted,
+            child: Icon(
+              Icons.play_arrow_rounded,
+              size: 42,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 10,
+          child: Text(
+            media.name ?? 'Video bài giảng',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.white,
+              fontWeight: FontWeight.w700,
+              shadows: <Shadow>[
+                Shadow(color: AppColors.textPrimary, blurRadius: 5),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class PostCard extends StatelessWidget {
   const PostCard({
     required this.post,
@@ -160,6 +218,7 @@ class PostCard extends StatelessWidget {
     required this.onImageTap,
     this.onEdit,
     this.onDelete,
+    this.onReport,
     super.key,
   });
 
@@ -172,6 +231,7 @@ class PostCard extends StatelessWidget {
   final ValueChanged<int> onImageTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -216,21 +276,34 @@ class PostCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (isOwner)
+                  if (isOwner || onReport != null)
                     PopupMenuButton<String>(
-                      onSelected: (value) =>
-                          value == 'edit' ? onEdit?.call() : onDelete?.call(),
-                      itemBuilder: (_) => const <PopupMenuEntry<String>>[
-                        PopupMenuItem(
-                            value: 'edit',
+                      onSelected: (value) {
+                        if (value == 'edit') onEdit?.call();
+                        if (value == 'delete') onDelete?.call();
+                        if (value == 'report') onReport?.call();
+                      },
+                      itemBuilder: (_) => <PopupMenuEntry<String>>[
+                        if (isOwner)
+                          const PopupMenuItem(
+                              value: 'edit',
+                              child: ListTile(
+                                  leading: Icon(Icons.edit_outlined),
+                                  title: Text('Chỉnh sửa'))),
+                        if (isOwner)
+                          const PopupMenuItem(
+                              value: 'delete',
+                              child: ListTile(
+                                  leading: Icon(Icons.delete_outline),
+                                  title: Text('Xóa bài viết'))),
+                        if (!isOwner && onReport != null)
+                          const PopupMenuItem(
+                            value: 'report',
                             child: ListTile(
-                                leading: Icon(Icons.edit_outlined),
-                                title: Text('Chỉnh sửa'))),
-                        PopupMenuItem(
-                            value: 'delete',
-                            child: ListTile(
-                                leading: Icon(Icons.delete_outline),
-                                title: Text('Xóa bài viết'))),
+                              leading: Icon(Icons.flag_outlined),
+                              title: Text('Báo cáo bài viết'),
+                            ),
+                          ),
                       ],
                     ),
                 ],

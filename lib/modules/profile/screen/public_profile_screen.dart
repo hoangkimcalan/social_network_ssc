@@ -224,7 +224,7 @@ class _PublicProfileActionBar extends StatelessWidget {
   }
 }
 
-enum _ProfileMenuAction { message, block }
+enum _ProfileMenuAction { message, report, block }
 
 const ButtonStyle _profileActionButtonStyle = ButtonStyle(
   minimumSize: WidgetStatePropertyAll<Size>(Size(0, 48)),
@@ -276,6 +276,16 @@ class _ProfileMoreMenu extends StatelessWidget {
           ),
           const PopupMenuDivider(),
           const PopupMenuItem<_ProfileMenuAction>(
+            value: _ProfileMenuAction.report,
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.flag_outlined),
+                SizedBox(width: 12),
+                Text('Báo cáo người dùng'),
+              ],
+            ),
+          ),
+          const PopupMenuItem<_ProfileMenuAction>(
             value: _ProfileMenuAction.block,
             child: Row(
               children: <Widget>[
@@ -312,6 +322,10 @@ class _ProfileMoreMenu extends StatelessWidget {
             'title': fullName,
             'avatar_url': avatarUrl,
           },
+        );
+      case _ProfileMenuAction.report:
+        await context.push(
+          AppRoutes.reportTarget(type: 'USER', id: userId),
         );
       case _ProfileMenuAction.block:
         await _confirmBlock(context);
