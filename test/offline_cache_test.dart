@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,6 +61,33 @@ void main() {
     expect(repository.getCachedFeed(69), isEmpty);
     await apiClient.close();
   });
+
+  test('offline logout clears local tokens without waiting for the server',
+      () async {
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    const secureStorage = FlutterSecureStorage();
+    final tokenStorage = TokenStorage(secureStorage);
+    await tokenStorage.saveTokens(
+      accessToken: 'offline-access',
+      refreshToken: 'offline-refresh',
+    );
+    final apiClient = _PendingLogoutApiClient(tokenStorage);
+    final repository = AuthRepository(
+      apiClient: apiClient,
+      tokenStorage: tokenStorage,
+    );
+
+    await repository.logout().timeout(const Duration(milliseconds: 250));
+
+    expect(await tokenStorage.readAccessToken(), isNull);
+    expect(await tokenStorage.readRefreshToken(), isNull);
+    expect(apiClient.lastPath, ApiPaths.nativeLogout);
+    expect(
+      apiClient.lastHeaders?['Authorization'],
+      'Bearer offline-access',
+    );
+    await apiClient.close();
+  });
 }
 
 AuthSession _session() => const AuthSession(
@@ -105,5 +134,26 @@ class _OfflineApiClient extends ApiClient {
       code: ApiResponseCodes.connectionError,
       message: 'Không có kết nối Internet.',
     );
+  }
+}
+
+class _PendingLogoutApiClient extends ApiClient {
+  _PendingLogoutApiClient(TokenStorage tokenStorage)
+      : super(tokenStorage: tokenStorage);
+
+  String? lastPath;
+  Map<String, dynamic>? lastHeaders;
+
+  @override
+  Future<Map<String, dynamic>> postWithAccessToken(
+    String path, {
+    required String accessToken,
+    Object? data,
+  }) {
+    lastPath = path;
+    lastHeaders = <String, dynamic>{
+      'Authorization': 'Bearer $accessToken',
+    };
+    return Completer<Map<String, dynamic>>().future;
   }
 }

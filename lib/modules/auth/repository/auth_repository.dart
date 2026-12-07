@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
 import '../../../core/constants/api_client.dart';
@@ -112,15 +114,26 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
+    final accessToken = await _tokenStorage.readAccessToken();
+
+    // Logout is local-first: clearing the local session must never wait for a
+    // network timeout. Server revocation remains best effort in the background.
+    await _tokenStorage.clearSession();
+
+    if (accessToken == null || accessToken.isEmpty) return;
+    unawaited(_revokeRemoteSession(accessToken));
+  }
+
+  Future<void> _revokeRemoteSession(String accessToken) async {
     try {
-      final response = await _apiClient.post(
+      final response = await _apiClient.postWithAccessToken(
         ClientPlatform.isWeb ? ApiPaths.logout : ApiPaths.nativeLogout,
+        accessToken: accessToken,
       );
       ApiEnvelope.fromJson(response).requireSuccess();
     } on Object {
-      // Logout phía client vẫn phải hoàn tất nếu server/mạng không khả dụng.
-    } finally {
-      await _tokenStorage.clearSession();
+      // Offline logout is already complete locally. The server session will
+      // expire naturally if this best-effort revocation cannot be delivered.
     }
   }
 

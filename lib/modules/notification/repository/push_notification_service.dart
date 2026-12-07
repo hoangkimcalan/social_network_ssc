@@ -98,6 +98,8 @@ class PushNotificationService {
   String? _currentFid;
   int? _lastSyncedUserId;
   String? _lastSyncedFid;
+  Future<void>? _fidSyncTask;
+  String? _fidSyncKey;
 
   Stream<void> get refreshRequests => _refreshController.stream;
   Stream<Map<String, dynamic>> get navigationRequests =>
@@ -156,22 +158,54 @@ class PushNotificationService {
 
   Future<void> activateSession(int userId) async {
     if (!_enabled || userId <= 0) return;
+    if (kDebugMode) {
+      debugPrint('Push session activation started.');
+    }
     final generation = ++_sessionGeneration;
     _activeUserId = userId;
     try {
       await requestPermission();
+      if (kDebugMode) {
+        debugPrint('Push notification permission check completed.');
+      }
     } on Object {
       // Permission denial must not block login or REST notifications.
+      if (kDebugMode) {
+        debugPrint('Push notification permission check failed.');
+      }
     }
     try {
       await _firebaseMessaging.setAutoInitEnabled(true);
+      final registration =
+          _currentFid == null ? _firebaseMessaging.onRegistered.first : null;
       await _firebaseMessaging.register();
-    } on Object {
+      if (_currentFid == null && registration != null) {
+        try {
+          _currentFid = await registration.timeout(const Duration(seconds: 12));
+        } on TimeoutException {
+          if (kDebugMode) {
+            debugPrint('Push registration did not return an FID in time.');
+          }
+        }
+      }
+    } on FirebaseException catch (error) {
+      // Never print the FID or token. Firebase's code/message only describe the
+      // registration failure and are safe diagnostics in debug builds.
+      if (kDebugMode) {
+        debugPrint(
+          'Push registration failed: code=${error.code}, '
+          'message=${error.message ?? 'unknown'}.',
+        );
+      }
+    } on Object catch (error) {
       // Push setup is best effort and must never block an authenticated session.
+      if (kDebugMode) {
+        debugPrint('Push registration failed: ${error.runtimeType}.');
+      }
     }
     if (_activeUserId != userId || generation != _sessionGeneration) return;
     final fid = _currentFid;
-    if (fid != null) await _syncRegisteredFid(fid);
+    if (fid != null) await _queueFidSync(fid);
   }
 
   Future<NotificationSettings?> requestPermission() {
@@ -204,16 +238,22 @@ class PushNotificationService {
   }
 
   Future<void> deactivateSession() async {
+    final hadActiveSession = _activeUserId != null;
     final fid = _currentFid;
     _activeUserId = null;
     _lastSyncedUserId = null;
     _lastSyncedFid = null;
     _sessionGeneration++;
-    if (!_enabled || fid == null || fid.isEmpty) return;
+    if (!hadActiveSession || !_enabled || fid == null || fid.isEmpty) return;
+    unawaited(_unregisterFid(fid));
+  }
+
+  Future<void> _unregisterFid(String fid) async {
     try {
       await _notificationRepository.unregisterFirebaseInstallation(fid);
     } on Object {
-      // Local logout must still complete when the unregister API is unavailable.
+      // FID unregister is best effort. Local logout must never wait for the
+      // network or fail because this endpoint is unavailable.
     }
   }
 
@@ -286,26 +326,70 @@ class PushNotificationService {
     if (normalizedFid.isEmpty) return;
     _currentFid = normalizedFid;
     if (_activeUserId != null) {
-      unawaited(_syncRegisteredFid(normalizedFid));
+      unawaited(_queueFidSync(normalizedFid));
     }
   }
 
-  Future<void> _syncRegisteredFid(String fid) async {
+  Future<void> _queueFidSync(String fid) {
     final userId = _activeUserId;
-    if (userId == null ||
-        (_lastSyncedUserId == userId && _lastSyncedFid == fid)) {
-      return;
+    if (userId == null) return Future<void>.value();
+    if (_lastSyncedUserId == userId && _lastSyncedFid == fid) {
+      return Future<void>.value();
     }
-    _lastSyncedUserId = userId;
-    _lastSyncedFid = fid;
-    try {
-      await _notificationRepository.syncFirebaseInstallation(fid);
-    } on Object {
-      if (_lastSyncedUserId == userId && _lastSyncedFid == fid) {
-        _lastSyncedUserId = null;
-        _lastSyncedFid = null;
+    final key = '$userId:$fid';
+    final currentTask = _fidSyncTask;
+    if (currentTask != null && _fidSyncKey == key) return currentTask;
+    final generation = _sessionGeneration;
+    final task = _syncRegisteredFidWithRetry(
+      fid: fid,
+      userId: userId,
+      generation: generation,
+    ).whenComplete(() {
+      if (_fidSyncKey == key) {
+        _fidSyncTask = null;
+        _fidSyncKey = null;
       }
-      // A later registration event or login can retry synchronization.
+    });
+    _fidSyncTask = task;
+    _fidSyncKey = key;
+    return task;
+  }
+
+  Future<void> _syncRegisteredFidWithRetry({
+    required String fid,
+    required int userId,
+    required int generation,
+  }) async {
+    const retryDelays = <Duration>[
+      Duration.zero,
+      Duration(seconds: 2),
+      Duration(seconds: 5),
+    ];
+    for (var attempt = 0; attempt < retryDelays.length; attempt++) {
+      if (_activeUserId != userId || generation != _sessionGeneration) return;
+      final delay = retryDelays[attempt];
+      if (delay > Duration.zero) await Future<void>.delayed(delay);
+      if (_activeUserId != userId || generation != _sessionGeneration) return;
+      try {
+        await _notificationRepository.syncFirebaseInstallation(fid);
+        if (_activeUserId != userId || generation != _sessionGeneration) return;
+        _lastSyncedUserId = userId;
+        _lastSyncedFid = fid;
+        if (kDebugMode) {
+          debugPrint('Push FID synchronization succeeded.');
+        }
+        return;
+      } on Object catch (error) {
+        if (kDebugMode) {
+          debugPrint(
+            'Push FID synchronization attempt ${attempt + 1} failed: '
+            '${error.runtimeType}.',
+          );
+        }
+      }
+    }
+    if (kDebugMode) {
+      debugPrint('Push FID synchronization failed after all retries.');
     }
   }
 

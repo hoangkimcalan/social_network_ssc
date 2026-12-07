@@ -22,16 +22,16 @@ void main() {
 
     await cubit.login(email: 'one@example.com', password: 'password');
     expect(cubit.state.session?.userId, 1);
-    expect(cleanupCount, 1);
+    expect(cleanupCount, 0);
 
     await cubit.logout();
     expect(cubit.state.sessionStatus, AuthSessionStatus.unauthenticated);
     expect(cubit.state.session, isNull);
-    expect(cleanupCount, 2);
+    expect(cleanupCount, 1);
 
     await cubit.login(email: 'two@example.com', password: 'password');
     expect(cubit.state.session?.userId, 2);
-    expect(cleanupCount, 3);
+    expect(cleanupCount, 1);
 
     await cubit.close();
     await repository.dispose();
@@ -47,11 +47,39 @@ void main() {
       onSessionEnded: () async => cleanupCount++,
     );
 
+    await cubit.login(email: 'one@example.com', password: 'password');
     repository.expireSession();
     await pumpEventQueue();
 
     expect(cleanupCount, 1);
     expect(cubit.state.sessionStatus, AuthSessionStatus.unauthenticated);
+
+    await cubit.close();
+    await repository.dispose();
+  });
+
+  test('late expired event after logout cannot invalidate the next login',
+      () async {
+    final repository = _FakeAuthRepository(<AuthSession>[
+      _session(userId: 1, username: 'account-one'),
+      _session(userId: 2, username: 'account-two'),
+    ]);
+    var cleanupCount = 0;
+    final cubit = AuthCubit(
+      repository,
+      onSessionEnded: () async => cleanupCount++,
+    );
+
+    await cubit.login(email: 'one@example.com', password: 'password');
+    await cubit.logout();
+    repository.expireSession();
+    await pumpEventQueue();
+    await cubit.login(email: 'two@example.com', password: 'password');
+    await pumpEventQueue();
+
+    expect(cleanupCount, 1);
+    expect(cubit.state.sessionStatus, AuthSessionStatus.authenticated);
+    expect(cubit.state.session?.userId, 2);
 
     await cubit.close();
     await repository.dispose();

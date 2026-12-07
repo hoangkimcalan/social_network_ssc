@@ -16,7 +16,13 @@ class AuthCubit extends Cubit<AuthState> {
         _onSessionStarted = onSessionStarted ?? _emptySessionActivation,
         super(const AuthState()) {
     _sessionExpiredSubscription = _repository.sessionExpired.listen((_) {
-      unawaited(_handleSessionExpired());
+      final session = state.session;
+      if (_handlingSessionExpiration ||
+          state.sessionStatus != AuthSessionStatus.authenticated ||
+          session == null) {
+        return;
+      }
+      unawaited(_handleSessionExpired(session.userId));
     });
   }
 
@@ -24,6 +30,7 @@ class AuthCubit extends Cubit<AuthState> {
   final Future<void> Function() _onSessionEnded;
   final Future<void> Function(AuthSession session) _onSessionStarted;
   late final StreamSubscription<void> _sessionExpiredSubscription;
+  bool _handlingSessionExpiration = false;
 
   static Future<void> _emptySessionCleanup() async {}
   static Future<void> _emptySessionActivation(AuthSession session) async {}
@@ -44,16 +51,30 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  Future<void> _handleSessionExpired() async {
-    await _cleanupSessionResources();
-    if (isClosed) return;
-    emit(
-      const AuthState(
-        sessionStatus: AuthSessionStatus.unauthenticated,
-        actionStatus: AuthActionStatus.failure,
-        message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-      ),
-    );
+  Future<void> _handleSessionExpired(int expiredUserId) async {
+    if (_handlingSessionExpiration ||
+        state.sessionStatus != AuthSessionStatus.authenticated ||
+        state.session?.userId != expiredUserId) {
+      return;
+    }
+    _handlingSessionExpiration = true;
+    try {
+      await _cleanupSessionResources();
+      if (isClosed ||
+          state.sessionStatus != AuthSessionStatus.authenticated ||
+          state.session?.userId != expiredUserId) {
+        return;
+      }
+      emit(
+        const AuthState(
+          sessionStatus: AuthSessionStatus.unauthenticated,
+          actionStatus: AuthActionStatus.failure,
+          message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+        ),
+      );
+    } finally {
+      _handlingSessionExpiration = false;
+    }
   }
 
   Future<void> restoreSession() async {
@@ -119,6 +140,9 @@ class AuthCubit extends Cubit<AuthState> {
     required String email,
     required String password,
   }) async {
+    final hasActiveSession =
+        state.sessionStatus == AuthSessionStatus.authenticated &&
+            state.session != null;
     emit(
       state.copyWith(
         action: AuthAction.login,
@@ -127,7 +151,9 @@ class AuthCubit extends Cubit<AuthState> {
       ),
     );
     try {
-      await _cleanupSessionResources();
+      if (hasActiveSession) {
+        await _cleanupSessionResources();
+      }
       final session = await _repository.login(
         email: email,
         password: password,

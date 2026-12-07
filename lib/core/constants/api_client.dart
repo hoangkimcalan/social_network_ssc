@@ -32,6 +32,7 @@ class ApiClient {
 
   static const String _requiresAuthKey = 'requires_auth';
   static const String _hasRetriedKey = 'has_retried_after_refresh';
+  static const String _requestAccessTokenKey = 'request_access_token';
 
   final TokenStorage _tokenStorage;
   final Dio _dio;
@@ -87,6 +88,27 @@ class ApiClient {
           contentType: contentType,
           extra: <String, dynamic>{
             _requiresAuthKey: requiresAuth,
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> postWithAccessToken(
+    String path, {
+    required String accessToken,
+    Object? data,
+  }) {
+    return _request(
+      () => _dio.post<Object?>(
+        path,
+        data: data,
+        options: Options(
+          headers: <String, dynamic>{
+            'Authorization': 'Bearer $accessToken',
+          },
+          extra: const <String, dynamic>{
+            _requiresAuthKey: false,
           },
         ),
       ),
@@ -212,6 +234,7 @@ class ApiClient {
     final requiresAuth = options.extra[_requiresAuthKey] as bool? ?? true;
     if (requiresAuth) {
       final accessToken = await _tokenStorage.readAccessToken();
+      options.extra[_requestAccessTokenKey] = accessToken;
       if (accessToken?.isNotEmpty == true) {
         options.headers['Authorization'] = 'Bearer $accessToken';
       }
@@ -246,14 +269,14 @@ class ApiClient {
     } on DioException catch (refreshError) {
       if (refreshError.response?.statusCode == 401 ||
           refreshError.response?.statusCode == 403) {
-        await _expireSession();
+        await _expireSessionFor(request);
       }
       handler.next(error);
     } on ApiException catch (refreshError) {
       if (refreshError.code == ApiResponseCodes.tokenInvalidOrExpired ||
           refreshError.httpStatus == 401 ||
           refreshError.httpStatus == 403) {
-        await _expireSession();
+        await _expireSessionFor(request);
       }
       handler.next(error);
     }
@@ -313,6 +336,17 @@ class ApiClient {
     if (!_sessionExpiredController.isClosed) {
       _sessionExpiredController.add(null);
     }
+  }
+
+  Future<void> _expireSessionFor(RequestOptions request) async {
+    final requestAccessToken =
+        request.extra[_requestAccessTokenKey]?.toString();
+    final currentAccessToken = await _tokenStorage.readAccessToken();
+    if (currentAccessToken?.isNotEmpty == true &&
+        currentAccessToken != requestAccessToken) {
+      return;
+    }
+    await _expireSession();
   }
 
   Future<void> close() async {
