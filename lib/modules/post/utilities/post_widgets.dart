@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -23,7 +24,7 @@ class UserAvatar extends StatelessWidget {
     final avatar = CircleAvatar(
       radius: radius,
       backgroundColor: AppColors.primaryLight,
-      foregroundImage: validImageUrl ? NetworkImage(url!) : null,
+      foregroundImage: validImageUrl ? CachedNetworkImageProvider(url!) : null,
       child: validImageUrl
           ? null
           : Icon(Icons.person_rounded, color: AppColors.primary, size: radius),
@@ -133,20 +134,18 @@ class _PostImage extends StatelessWidget {
     }
     return InkWell(
       onTap: onTap,
-      child: Image.network(
-        media.url,
+      child: CachedNetworkImage(
+        imageUrl: media.url,
         fit: BoxFit.cover,
         alignment: Alignment.center,
-        errorBuilder: (_, __, ___) => const ColoredBox(
+        errorWidget: (_, __, ___) => const ColoredBox(
           color: AppColors.background,
           child: Center(child: Icon(Icons.broken_image_outlined)),
         ),
-        loadingBuilder: (context, child, progress) => progress == null
-            ? child
-            : const ColoredBox(
-                color: AppColors.background,
-                child: Center(child: CircularProgressIndicator()),
-              ),
+        placeholder: (_, __) => const ColoredBox(
+          color: AppColors.background,
+          child: Center(child: CircularProgressIndicator()),
+        ),
       ),
     );
   }
@@ -164,11 +163,11 @@ class _PostVideoPreview extends StatelessWidget {
       fit: StackFit.expand,
       children: <Widget>[
         if (thumbnail?.isNotEmpty == true)
-          Image.network(
-            thumbnail!,
+          CachedNetworkImage(
+            imageUrl: thumbnail!,
             fit: BoxFit.cover,
             alignment: Alignment.center,
-            errorBuilder: (_, __, ___) => const ColoredBox(
+            errorWidget: (_, __, ___) => const ColoredBox(
               color: AppColors.textPrimary,
             ),
           )

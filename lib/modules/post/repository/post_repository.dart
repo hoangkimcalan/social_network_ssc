@@ -41,10 +41,7 @@ class PostRepository {
             .toList(growable: false)
         : const <SocialPost>[];
     if (after == null && userId != null && userId > 0) {
-      await _preferences.setString(
-        _feedCacheKey(userId),
-        jsonEncode(items.map((item) => item.toCacheJson()).toList()),
-      );
+      await saveCachedFeed(userId, items);
     }
     return CursorPage<SocialPost>(
       items: items,
@@ -69,6 +66,16 @@ class PostRepository {
       return const <SocialPost>[];
     }
   }
+
+  Future<void> saveCachedFeed(int userId, List<SocialPost> posts) async {
+    if (userId <= 0) return;
+    await _preferences.setString(
+      _feedCacheKey(userId),
+      jsonEncode(posts.map((item) => item.toCacheJson()).toList()),
+    );
+  }
+
+  Future<void> clearCachedFeeds() => _invalidateFeedCaches();
 
   Future<SocialPost> getPost(int postId) async {
     final response = await _apiClient.get(ApiPaths.postById(postId));

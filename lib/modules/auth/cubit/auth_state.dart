@@ -4,7 +4,7 @@ import '../model/auth_session.dart';
 
 enum AuthSessionStatus { initial, checking, authenticated, unauthenticated }
 
-enum AuthAction { none, login, logout, changePassword, refresh }
+enum AuthAction { none, restore, login, logout, changePassword, refresh }
 
 enum AuthActionStatus { idle, loading, success, failure }
 

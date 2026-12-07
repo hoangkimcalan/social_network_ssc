@@ -15,6 +15,16 @@ class ApiException implements Exception {
   final int? httpStatus;
   final Object? data;
 
+  bool get isAuthenticationFailure =>
+      httpStatus == 401 ||
+      httpStatus == 403 ||
+      code == ApiResponseCodes.tokenInvalidOrExpired;
+
+  bool get canUseCachedData =>
+      code == ApiResponseCodes.connectionError ||
+      code == ApiResponseCodes.databaseConnectionError ||
+      (httpStatus != null && httpStatus! >= 500);
+
   factory ApiException.fromDio(DioException exception) {
     final response = exception.response;
     final body = response?.data;
@@ -42,7 +52,7 @@ class ApiException implements Exception {
             exception.type == DioExceptionType.sendTimeout;
     return ApiException(
       code: isConnectionError
-          ? 'CONNECTION_ERROR'
+          ? ApiResponseCodes.connectionError
           : ApiResponseCodes.unknownSystemError,
       message: isConnectionError
           ? 'Không thể kết nối máy chủ. Vui lòng kiểm tra Internet.'

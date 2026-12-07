@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
@@ -8,6 +10,7 @@ class TokenStorage {
   static const String _accessTokenKey = 'sqb_access_token';
   static const String _refreshTokenKey = 'sqb_refresh_token';
   static const String _deviceIdKey = 'sqb_device_id';
+  static const String _sessionProfileKey = 'sqb_session_profile';
 
   final FlutterSecureStorage _storage;
 
@@ -49,6 +52,27 @@ class TokenStorage {
     ]);
   }
 
+  Future<void> saveSessionProfile(Map<String, dynamic> profile) async {
+    if (kIsWeb) return;
+    await _storage.write(
+      key: _sessionProfileKey,
+      value: jsonEncode(profile),
+    );
+  }
+
+  Future<Map<String, dynamic>?> readSessionProfile() async {
+    if (kIsWeb) return null;
+    final raw = await _storage.read(key: _sessionProfileKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } on FormatException {
+      await _storage.delete(key: _sessionProfileKey);
+      return null;
+    }
+  }
+
   Future<bool> hasSession() async {
     if (kIsWeb) {
       return _webAccessToken?.isNotEmpty == true;
@@ -78,6 +102,7 @@ class TokenStorage {
     await Future.wait(<Future<void>>[
       _storage.delete(key: _accessTokenKey),
       _storage.delete(key: _refreshTokenKey),
+      _storage.delete(key: _sessionProfileKey),
     ]);
   }
 }

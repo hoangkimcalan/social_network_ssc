@@ -38,6 +38,9 @@ class _SocialNetworkAppState extends State<SocialNetworkApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(widget.pushNotificationService.requestPermission());
+    });
     _pendingPushData =
         widget.pushNotificationService.takeInitialNavigationData();
     _pushNavigationSubscription =

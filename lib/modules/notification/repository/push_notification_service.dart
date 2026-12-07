@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../model/notification_models.dart';
@@ -37,6 +38,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await notifications.initialize(
     const InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      ),
     ),
   );
   await notifications
@@ -85,6 +91,7 @@ class PushNotificationService {
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
   StreamSubscription<RemoteMessage>? _openedSubscription;
   StreamSubscription<String>? _registeredSubscription;
+  Future<NotificationSettings?>? _permissionRequest;
   Map<String, dynamic>? _initialNavigationData;
   int? _activeUserId;
   int _sessionGeneration = 0;
@@ -103,6 +110,11 @@ class PushNotificationService {
     if (!_enabled) return;
     const initializationSettings = InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      ),
     );
     await _localNotifications.initialize(
       initializationSettings,
@@ -147,11 +159,7 @@ class PushNotificationService {
     final generation = ++_sessionGeneration;
     _activeUserId = userId;
     try {
-      await _firebaseMessaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+      await requestPermission();
     } on Object {
       // Permission denial must not block login or REST notifications.
     }
@@ -164,6 +172,35 @@ class PushNotificationService {
     if (_activeUserId != userId || generation != _sessionGeneration) return;
     final fid = _currentFid;
     if (fid != null) await _syncRegisteredFid(fid);
+  }
+
+  Future<NotificationSettings?> requestPermission() {
+    final currentRequest = _permissionRequest;
+    if (currentRequest != null) return currentRequest;
+    final request = _requestPermission().whenComplete(() {
+      _permissionRequest = null;
+    });
+    _permissionRequest = request;
+    return request;
+  }
+
+  Future<NotificationSettings?> _requestPermission() async {
+    if (!_enabled) return null;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final androidPlugin =
+          _localNotifications.resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.requestNotificationsPermission();
+    }
+    return _firebaseMessaging.requestPermission(
+      alert: true,
+      announcement: false,
+      badge: true,
+      carPlay: false,
+      criticalAlert: false,
+      provisional: false,
+      sound: true,
+    );
   }
 
   Future<void> deactivateSession() async {
@@ -216,6 +253,11 @@ class PushNotificationService {
           playSound: !silent,
           enableVibration: true,
           icon: '@mipmap/ic_launcher',
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: !silent,
         ),
       ),
       payload: jsonEncode(data),

@@ -85,6 +85,7 @@ Future<void> main() async {
       await pushNotificationService.deactivateSession();
       await chatRepository.disconnectRealtime();
       await notificationRepository.clearSession();
+      await postRepository.clearCachedFeeds();
     },
   );
 
@@ -145,7 +146,11 @@ Future<void> main() async {
 }
 
 Future<bool> _initializeFirebase() async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+  if (kIsWeb ||
+      (defaultTargetPlatform != TargetPlatform.android &&
+          defaultTargetPlatform != TargetPlatform.iOS)) {
+    return false;
+  }
   try {
     await Firebase.initializeApp();
     return true;

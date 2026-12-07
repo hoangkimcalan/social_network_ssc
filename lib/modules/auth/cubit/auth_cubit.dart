@@ -57,10 +57,19 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> restoreSession() async {
-    emit(state.copyWith(sessionStatus: AuthSessionStatus.checking));
+    if (isClosed) return;
+    emit(
+      state.copyWith(
+        sessionStatus: AuthSessionStatus.checking,
+        action: AuthAction.restore,
+        actionStatus: AuthActionStatus.loading,
+        clearMessage: true,
+      ),
+    );
     try {
       final session = await _repository.restoreSession();
       if (session == null) await _cleanupSessionResources();
+      if (isClosed) return;
       emit(
         state.copyWith(
           sessionStatus: session != null
@@ -75,11 +84,33 @@ class AuthCubit extends Cubit<AuthState> {
       if (session != null) {
         unawaited(_activateSessionResources(session));
       }
-    } on Object {
-      await _repository.clearSession();
-      await _cleanupSessionResources();
+    } on ApiException catch (error) {
+      if (error.isAuthenticationFailure) {
+        await _repository.clearSession();
+        await _cleanupSessionResources();
+      }
+      if (isClosed) return;
       emit(
-        const AuthState(sessionStatus: AuthSessionStatus.unauthenticated),
+        AuthState(
+          sessionStatus: AuthSessionStatus.unauthenticated,
+          action: AuthAction.restore,
+          actionStatus: AuthActionStatus.failure,
+          message: error.isAuthenticationFailure
+              ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+              : '${error.message} Phiên đã lưu vẫn được giữ lại.',
+        ),
+      );
+    } on Object {
+      // Không xóa token khi secure storage hoặc hệ điều hành tạm thời không đọc
+      // được dữ liệu. Chỉ phản hồi xác thực 401/403 mới được phép hủy phiên.
+      if (isClosed) return;
+      emit(
+        const AuthState(
+          sessionStatus: AuthSessionStatus.unauthenticated,
+          action: AuthAction.restore,
+          actionStatus: AuthActionStatus.failure,
+          message: 'Không thể đọc phiên đã lưu. Dữ liệu đăng nhập chưa bị xóa.',
+        ),
       );
     }
   }

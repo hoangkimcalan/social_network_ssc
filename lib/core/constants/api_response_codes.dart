@@ -11,6 +11,7 @@ class ApiResponseCodeInfo {
 }
 
 abstract final class ApiResponseCodes {
+  static const String connectionError = 'CONNECTION_ERROR';
   static const String success = '1000';
   static const String databaseConnectionError = '1001';
   static const String missingRequiredParameter = '1002';

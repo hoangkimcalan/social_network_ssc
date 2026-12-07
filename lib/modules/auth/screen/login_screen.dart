@@ -16,7 +16,7 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -25,13 +25,25 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showPendingSuccess(context.read<AuthCubit>().state);
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    final authState = context.read<AuthCubit>().state;
+    if (authState.action == AuthAction.restore &&
+        authState.actionStatus == AuthActionStatus.failure) {
+      context.read<AuthCubit>().restoreSession();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -71,7 +83,9 @@ class _LoginScreenState extends State<LoginScreen> {
         if (state.actionStatus == AuthActionStatus.failure &&
             state.message != null) {
           AppSnackbar.showError(context, state.message!);
-          context.read<AuthCubit>().consumeMessage();
+          if (state.action != AuthAction.restore) {
+            context.read<AuthCubit>().consumeMessage();
+          }
           return;
         }
         _showPendingSuccess(state);
@@ -79,6 +93,8 @@ class _LoginScreenState extends State<LoginScreen> {
       builder: (context, state) {
         final isLoading = state.action == AuthAction.login &&
             state.actionStatus == AuthActionStatus.loading;
+        final canRetryStoredSession = state.action == AuthAction.restore &&
+            state.actionStatus == AuthActionStatus.failure;
         return Scaffold(
           backgroundColor: AppColors.background,
           body: SafeArea(
@@ -180,6 +196,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                     )
                                   : const Text('Đăng nhập'),
                             ),
+                            if (canRetryStoredSession) ...<Widget>[
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    context.read<AuthCubit>().restoreSession(),
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Khôi phục phiên đã lưu'),
+                              ),
+                            ],
                           ],
                         ),
                       ),

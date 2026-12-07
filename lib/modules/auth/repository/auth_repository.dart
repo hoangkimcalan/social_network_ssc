@@ -28,13 +28,25 @@ class AuthRepository {
       return null;
     }
 
-    final response = await _apiClient.get(ApiPaths.currentUser);
-    final profile = ApiEnvelope.fromJson(response).requireDataMap();
     final accessToken = await _tokenStorage.readAccessToken() ?? '';
     final refreshToken = await _tokenStorage.readRefreshToken() ?? '';
     if (accessToken.isEmpty ||
         (!ClientPlatform.isWeb && refreshToken.isEmpty)) {
       return null;
+    }
+    Map<String, dynamic> profile;
+    var restoredFromNetwork = false;
+    try {
+      final response = await _apiClient.get(ApiPaths.currentUser);
+      profile = ApiEnvelope.fromJson(response).requireDataMap();
+      restoredFromNetwork = true;
+    } on ApiException catch (error) {
+      if (ClientPlatform.isWeb || !error.canUseCachedData) {
+        rethrow;
+      }
+      final cachedProfile = await _tokenStorage.readSessionProfile();
+      if (cachedProfile == null) rethrow;
+      profile = cachedProfile;
     }
     final session = AuthSession.fromProfile(
       profile: profile,
@@ -46,6 +58,9 @@ class AuthRepository {
         code: ApiResponseCodes.invalidParameterType,
         message: 'Thông tin phiên đăng nhập không đúng định dạng.',
       );
+    }
+    if (restoredFromNetwork) {
+      await _tokenStorage.saveSessionProfile(session.toSessionProfileJson());
     }
     return session;
   }
@@ -91,6 +106,7 @@ class AuthRepository {
         accessToken: session.accessToken,
         refreshToken: session.refreshToken,
       );
+      await _tokenStorage.saveSessionProfile(session.toSessionProfileJson());
     }
     return session;
   }

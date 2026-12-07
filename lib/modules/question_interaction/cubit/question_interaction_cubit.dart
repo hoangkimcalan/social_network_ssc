@@ -333,6 +333,7 @@ class QuestionInteractionCubit extends Cubit<QuestionInteractionState> {
     String message, {
     bool keepContent = false,
   }) {
+    if (isClosed) return;
     emit(
       state.copyWith(
         status: keepContent ? state.status : QuestionInteractionStatus.failure,

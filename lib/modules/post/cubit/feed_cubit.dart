@@ -49,15 +49,17 @@ class FeedCubit extends Cubit<FeedState> {
     try {
       final page = await _repository.getFeed(after: state.after);
       final existingIds = state.posts.map((item) => item.postId).toSet();
+      final posts = <SocialPost>[
+        ...state.posts,
+        ...page.items.where((item) => existingIds.add(item.postId)),
+      ];
       emit(state.copyWith(
-        posts: <SocialPost>[
-          ...state.posts,
-          ...page.items.where((item) => existingIds.add(item.postId)),
-        ],
+        posts: posts,
         hasNext: page.hasNext,
         after: page.after,
         isLoadingMore: false,
       ));
+      await _repository.saveCachedFeed(_userId, posts);
     } on ApiException catch (error) {
       emit(state.copyWith(isLoadingMore: false, message: error.message));
     } on Object {
@@ -88,22 +90,25 @@ class FeedCubit extends Cubit<FeedState> {
           reactCount: result.count,
         ),
       );
+      await _repository.saveCachedFeed(_userId, state.posts);
     } on Object {
       _replace(index, current);
+      await _repository.saveCachedFeed(_userId, state.posts);
       emit(state.copyWith(message: 'Không thể cập nhật lượt thích.'));
     }
   }
 
-  void removePost(int postId) {
+  Future<void> removePost(int postId) async {
     emit(state.copyWith(
       posts: state.posts.where((item) => item.postId != postId).toList(),
     ));
+    await _repository.saveCachedFeed(_userId, state.posts);
   }
 
   Future<void> deletePost(int postId) async {
     try {
       await _repository.deletePost(postId);
-      removePost(postId);
+      await removePost(postId);
       emit(state.copyWith(message: 'Đã xóa bài viết.'));
     } on ApiException catch (error) {
       emit(state.copyWith(message: error.message));

@@ -72,6 +72,19 @@ class AuthSession extends Equatable {
     );
   }
 
+  Map<String, dynamic> toSessionProfileJson() => <String, dynamic>{
+        'user_id': userId,
+        'username': username,
+        'role': role,
+        if (avatarUrl != null) 'avatar_url': avatarUrl,
+        if (coverUrl != null) 'cover_url': coverUrl,
+        if (frameUrl != null) 'frame_url': frameUrl,
+        'verified': verified,
+        'profile_completed': profileCompleted,
+        'token_type': tokenType,
+        'account_state': accountState,
+      };
+
   static int _asInt(Object? value) {
     if (value is int) {
       return value;
